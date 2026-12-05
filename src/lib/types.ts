@@ -1,0 +1,74 @@
+/**
+ * Data model. Everything lives on the phone (AsyncStorage).
+ * Lists already carry members + roles and a version counter so that
+ * sharing / syncing between phones can be added later without a migration.
+ */
+
+export type Role = 'owner' | 'editor' | 'viewer';
+
+export const ROLE_INFO: Record<Role, { label: string; description: string }> = {
+  owner: { label: 'Owner', description: 'Everything: edit, invite people, change roles, delete the list.' },
+  editor: { label: 'Editor', description: 'Add, check off and delete items.' },
+  viewer: { label: 'Viewer', description: 'Can only look at the list.' },
+};
+
+export interface Member {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface Item {
+  id: string;
+  text: string;
+  done: boolean;
+  deadline?: number; // epoch ms
+  notificationId?: string;
+  createdAt: number;
+  updatedAt: number;
+  updatedBy: string;
+}
+
+export interface ShoppingList {
+  id: string;
+  name: string;
+  color: string;
+  isGrocery: boolean; // grocery lists trigger store reminders
+  deadline?: number;
+  notificationId?: string;
+  members: Member[];
+  items: Item[];
+  createdAt: number;
+  updatedAt: number;
+  version: number; // bumped on every change (for future sync)
+}
+
+export interface Store {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  source: 'pinned' | 'auto';
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+}
+
+export interface Settings {
+  storeReminders: boolean;
+  autoStores: boolean;
+  pinnedStores: Store[];
+  autoStoresCache: Store[];
+}
+
+export interface AppState {
+  profile: Profile;
+  lists: ShoppingList[];
+  settings: Settings;
+}
+
+export const DAY = 24 * 60 * 60 * 1000;
+/** A list must be at least this old before a store reminder fires. */
+export const REMINDER_MIN_AGE = 3 * DAY;
