@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { TrashIcon } from '../../components/Icons';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { notebook, NotebookPage } from '../../components/NotebookPage';
+import { HandButton, HandCheck } from '../../components/Paper';
 import { ensureNotifications } from '../../lib/notifications';
 import { useStore } from '../../lib/store';
 import { currentPosition, findNearbyStores, MAX_AUTO_STORES, requestLocationAccess } from '../../lib/storeReminders';
-import { colors, font, radius } from '../../lib/theme';
+import { colors } from '../../lib/theme';
 
 export default function SettingsScreen() {
   const { state, updateSettings, pinStore, removeStore } = useStore();
@@ -60,109 +60,75 @@ export default function SettingsScreen() {
     });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 18, gap: 16, paddingBottom: 40 }}>
-        <Text style={font.title}>Settings</Text>
+    <NotebookPage title="Settings" seed="settings">
+      <Text style={notebook.h}>🛒 Store reminders</Text>
+      <View style={notebook.row}>
+        <HandCheck seed="remind" checked={settings.storeReminders} onPress={() => toggleReminders(!settings.storeReminders)} />
+        <Text style={[notebook.text, { flex: 1 }]}>remind me near a grocery store</Text>
+      </View>
+      <Text style={notebook.small}>
+        Only for grocery lists that are 3+ days old and still have things to get. Needs location.
+      </Text>
 
-        <View style={styles.card}>
-          <Row
-            title="🛒 Store reminders"
-            subtitle="When you walk into a grocery store, get a reminder for grocery lists that are 3+ days old and still have unchecked items. Only works if you allow location."
-            value={settings.storeReminders}
-            onChange={toggleReminders}
-          />
+      <View style={{ opacity: settings.storeReminders ? 1 : 0.45 }} pointerEvents={settings.storeReminders ? 'auto' : 'none'}>
+        <View style={notebook.row}>
+          <HandCheck seed="auto" checked={settings.autoStores} onPress={() => updateSettings({ autoStores: !settings.autoStores })} />
+          <Text style={[notebook.text, { flex: 1 }]}>find stores by myself</Text>
         </View>
+        <Text style={notebook.small}>Supermarkets within 3 km, from OpenStreetMap.</Text>
+        {settings.autoStores && (
+          <>
+            <HandButton label="find stores near me now" onPress={refreshAutoStores} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
+            {settings.autoStoresCache.slice(0, 6).map((s) => (
+              <Text key={s.id} style={notebook.text}>
+                · {s.name}
+              </Text>
+            ))}
+            {settings.autoStoresCache.length > 6 && <Text style={notebook.small}>…and {settings.autoStoresCache.length - 6} more</Text>}
+          </>
+        )}
 
-        <View style={[styles.card, !settings.storeReminders && { opacity: 0.5 }]} pointerEvents={settings.storeReminders ? 'auto' : 'none'}>
-          <Row
-            title="Find stores automatically"
-            subtitle="Looks up supermarkets within 3 km using OpenStreetMap."
-            value={settings.autoStores}
-            onChange={(v) => updateSettings({ autoStores: v })}
+        <Text style={notebook.h}>📍 My stores</Text>
+        <Text style={notebook.small}>Standing in your favourite store? Pin it.</Text>
+        <View style={notebook.row}>
+          <TextInput
+            value={pinName}
+            onChangeText={setPinName}
+            placeholder="store name…"
+            placeholderTextColor="rgba(34,52,143,0.35)"
+            style={[notebook.text, styles.input]}
           />
-          {settings.autoStores && (
-            <>
-              <Pressable style={styles.secondary} onPress={refreshAutoStores}>
-                <Text style={styles.secondaryText}>Find stores near me now</Text>
-              </Pressable>
-              {settings.autoStoresCache.slice(0, 6).map((s) => (
-                <Text key={s.id} style={font.small}>
-                  • {s.name}
-                </Text>
-              ))}
-              {settings.autoStoresCache.length > 6 && (
-                <Text style={font.small}>…and {settings.autoStoresCache.length - 6} more</Text>
-              )}
-            </>
-          )}
-
-          <View style={styles.divider} />
-          <Text style={font.h2}>📍 My stores</Text>
-          <Text style={font.small}>Standing in your favourite store? Pin it.</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <TextInput
-              value={pinName}
-              onChangeText={setPinName}
-              placeholder="Store name"
-              placeholderTextColor={colors.inkSoft}
-              style={styles.input}
-            />
-            <Pressable style={styles.primary} onPress={pinHere}>
-              <Text style={styles.primaryText}>Pin here</Text>
+          <HandButton label="pin here" onPress={pinHere} color={colors.danger} />
+        </View>
+        {settings.pinnedStores.map((s) => (
+          <View key={s.id} style={notebook.row}>
+            <Text style={[notebook.text, { flex: 1 }]}>📍 {s.name}</Text>
+            <Pressable onPress={() => removeStore(s.id)} hitSlop={8}>
+              <Text style={[notebook.text, { color: colors.danger }]}>✕</Text>
             </Pressable>
           </View>
-          {settings.pinnedStores.map((s) => (
-            <View key={s.id} style={styles.storeRow}>
-              <Text style={[font.body, { flex: 1 }]}>{s.name}</Text>
-              <Pressable onPress={() => removeStore(s.id)} hitSlop={8}>
-                <TrashIcon color={colors.inkSoft} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-
-        {busy && <ActivityIndicator color={colors.frosting} />}
-        {msg && <Text style={[font.small, styles.msg]}>{msg}</Text>}
-
-        <View style={styles.card}>
-          <Text style={font.h2}>🔔 Notifications</Text>
-          <Text style={font.small}>Needed for deadlines and store reminders.</Text>
-          <Pressable
-            style={styles.secondary}
-            onPress={() => run(async () => setMsg((await ensureNotifications()) ? 'Notifications are on ✅' : 'Notifications are off. Turn them on in your phone settings.'))}
-          >
-            <Text style={styles.secondaryText}>Check notifications</Text>
-          </Pressable>
-        </View>
-
-        <Text style={[font.small, { textAlign: 'center' }]}>
-          Everything is saved on this phone, so the app works offline.
-        </Text>
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
-
-function Row({ title, subtitle, value, onChange }: { title: string; subtitle: string; value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ flex: 1 }}>
-        <Text style={font.h2}>{title}</Text>
-        <Text style={font.small}>{subtitle}</Text>
+        ))}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.frosting }} />
-    </View>
+
+      {busy && <ActivityIndicator color={colors.ink} style={{ marginTop: 8 }} />}
+      {msg && <Text style={[notebook.text, { color: colors.danger, marginTop: 8 }]}>{msg}</Text>}
+
+      <Text style={notebook.h}>🔔 Sound & notifications</Text>
+      <View style={notebook.row}>
+        <HandCheck seed="sound" checked={settings.sound} onPress={() => updateSettings({ sound: !settings.sound })} />
+        <Text style={[notebook.text, { flex: 1 }]}>game sounds (crunch, swish…)</Text>
+      </View>
+      <HandButton
+        label="check notifications"
+        onPress={() => run(async () => setMsg((await ensureNotifications()) ? 'Notifications are on ✓' : 'Notifications are off. Turn them on in your phone settings.'))}
+        style={{ alignSelf: 'flex-start', marginTop: 10 }}
+      />
+
+      <Text style={[notebook.small, { marginTop: 24 }]}>Everything is saved on this phone, so the app works offline.</Text>
+    </NotebookPage>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, gap: 6 },
-  divider: { height: 1.5, backgroundColor: colors.line, marginVertical: 10 },
-  input: { flex: 1, minWidth: 0, backgroundColor: colors.bg, borderRadius: radius.md, paddingHorizontal: 12, fontSize: 16, color: colors.ink },
-  primary: { flexShrink: 0, backgroundColor: colors.frosting, borderRadius: radius.md, paddingHorizontal: 16, justifyContent: 'center', height: 46 },
-  primaryText: { color: '#fff', fontWeight: '800' },
-  secondary: { alignSelf: 'flex-start', marginTop: 8, borderWidth: 2, borderColor: colors.frosting, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  secondaryText: { color: colors.frostingDark, fontWeight: '800' },
-  storeRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderColor: colors.line },
-  msg: { textAlign: 'center', color: colors.ink },
+  input: { flex: 1, minWidth: 0, padding: 0, height: 36, borderBottomWidth: 1.5, borderColor: colors.inkSoft, outlineWidth: 0 },
 });

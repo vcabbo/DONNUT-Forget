@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  FlatList,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,10 +14,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeadlineSheet, formatDeadline } from '../../components/DeadlineSheet';
 import { Donut } from '../../components/Donut';
-import { BackIcon, ClockIcon, TrashIcon } from '../../components/Icons';
+import { HandStrike } from '../../components/HandStrike';
+import { HandButton, RuledLines, TornEdge, Desk } from '../../components/Paper';
+import { buzz, play } from '../../lib/sfx';
 import { canEdit, myRole, useStore } from '../../lib/store';
-import { colors, font, radius } from '../../lib/theme';
+import { colors, fonts, LINE } from '../../lib/theme';
 import { Item, ROLE_INFO } from '../../lib/types';
+
+const HEADER = LINE * 3; // title area above the first rule line
+const MARGIN_X = 46;
 
 function confirm(title: string, message: string, onYes: () => void) {
   if (Platform.OS === 'web') {
@@ -37,23 +42,41 @@ export default function ListScreen() {
   const [draft, setDraft] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [deadlineFor, setDeadlineFor] = useState<'list' | Item | null>(null);
+  const [justToggled, setJustToggled] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const tossTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (tossTimer.current) clearTimeout(tossTimer.current);
+  }, []);
 
   if (!list) {
     return (
-      <SafeAreaView style={[styles.screen, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Text style={font.h2}>This list is gone 🍩</Text>
-        <Pressable onPress={() => router.back()} style={{ marginTop: 12 }}>
-          <Text style={{ color: colors.frosting, fontWeight: '800' }}>Back</Text>
-        </Pressable>
-      </SafeAreaView>
+      <Desk style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={styles.gone}>This list is gone 🍩</Text>
+        <HandButton label="Back" onPress={() => router.back()} />
+      </Desk>
     );
   }
 
   const role = myRole(list, store.state.profile.id);
   const editable = canEdit(role);
-  const items = [...list.items].sort((a, b) => Number(a.done) - Number(b.done));
-  const doneCount = list.items.filter((i) => i.done).length;
+  const allDone = list.items.length > 0 && list.items.every((i) => i.done);
+
+  const toggle = (item: Item) => {
+    if (!editable) return;
+    setMenuFor(null);
+    setJustToggled(item.id);
+    if (!item.done) {
+      play('pen', 0.8);
+      buzz.light();
+    }
+    store.toggleItem(list.id, item.id);
+    const willBeAllDone = list.items.every((i) => (i.id === item.id ? !item.done : i.done));
+    if (tossTimer.current) clearTimeout(tossTimer.current);
+    if (willBeAllDone) tossTimer.current = setTimeout(() => router.push(`/toss/${list.id}`), 900);
+  };
 
   const add = () => {
     store.addItem(list.id, draft);
@@ -62,132 +85,136 @@ export default function ListScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: list.color }]} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {/* top bar */}
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Back">
-            <BackIcon color={colors.ink} />
-          </Pressable>
-          <View style={{ flex: 1 }} />
-          {role === 'owner' && (
-            <Pressable
-              hitSlop={12}
-              accessibilityLabel="Delete list"
-              onPress={() =>
-                confirm('Delete list?', `"${list.name}" and all its items will be removed.`, () => {
-                  store.deleteList(list.id);
-                  router.back();
-                })
-              }
-            >
-              <TrashIcon color={colors.ink} size={22} />
+    <Desk>
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {/* on the desk, above the pad */}
+          <View style={styles.topBar}>
+            <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Back">
+              <Text style={styles.deskText}>‹ lists</Text>
             </Pressable>
-          )}
-        </View>
-
-        {/* the paper card from the sketch */}
-        <View style={styles.paper}>
-          <View style={styles.titleRow}>
-            <Donut size={76} pose="basket" />
-            <View style={{ flex: 1 }}>
-              {editingName ? (
-                <TextInput
-                  autoFocus
-                  defaultValue={list.name}
-                  style={[font.title, styles.nameInput]}
-                  onSubmitEditing={(e) => {
-                    store.updateList(list.id, { name: e.nativeEvent.text.trim() || list.name });
-                    setEditingName(false);
-                  }}
-                  onBlur={() => setEditingName(false)}
-                />
-              ) : (
-                <Pressable onPress={() => editable && setEditingName(true)}>
-                  <Text style={font.title} numberOfLines={2}>
-                    {list.name}
-                  </Text>
-                </Pressable>
-              )}
-              <Pressable
-                disabled={!editable}
-                onPress={() => setDeadlineFor('list')}
-                style={styles.deadlineChip}
-              >
-                <ClockIcon color={colors.inkSoft} size={14} />
-                <Text style={font.small}>{list.deadline ? formatDeadline(list.deadline) : 'Add deadline'}</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* people + roles */}
-          <View style={styles.members}>
-            {list.members.map((m) => (
-              <View key={m.id} style={styles.member}>
-                <Text style={styles.memberText}>
-                  {m.name} · {ROLE_INFO[m.role].label}
-                </Text>
-              </View>
-            ))}
             {role === 'owner' && (
               <Pressable
-                style={[styles.member, { borderStyle: 'dashed' }]}
+                hitSlop={12}
+                accessibilityLabel="Delete list"
                 onPress={() =>
-                  Alert.alert('Invite people', 'Sharing lists with other phones is coming in the next version! 🍩')
+                  confirm('Delete list?', `"${list.name}" will be removed without throwing it.`, () => {
+                    store.deleteList(list.id);
+                    router.back();
+                  })
                 }
               >
-                <Text style={[styles.memberText, { color: colors.frostingDark }]}>+ Invite</Text>
+                <Text style={styles.deskText}>delete</Text>
               </Pressable>
             )}
           </View>
 
-          <FlatList
-            data={items}
-            keyExtractor={(i) => i.id}
-            style={{ flex: 1 }}
-            contentContainerStyle={{ paddingBottom: 12 }}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => (
-              <ItemRow
-                item={item}
-                editable={editable}
-                onToggle={() => store.toggleItem(list.id, item.id)}
-                onDelete={() => store.deleteItem(list.id, item.id)}
-                onDeadline={() => setDeadlineFor(item)}
-              />
-            )}
-            ListEmptyComponent={<Text style={[font.small, { paddingVertical: 20 }]}>Nothing here yet. Add your first item below.</Text>}
-            ListFooterComponent={
-              doneCount > 0 && editable ? (
-                <Pressable onPress={() => store.clearDone(list.id)} style={{ paddingVertical: 14 }}>
-                  <Text style={{ color: colors.inkSoft, fontWeight: '700' }}>Clear {doneCount} checked item{doneCount > 1 ? 's' : ''}</Text>
-                </Pressable>
-              ) : undefined
-            }
-          />
+          {/* the legal pad page */}
+          <View style={styles.pad}>
+            <TornEdge seed={list.id} color={list.color} />
+            <View style={[styles.page, { backgroundColor: list.color }]}>
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+                <View style={{ flexGrow: 1, minHeight: '100%' }}>
+                  <RuledLines top={HEADER} marginX={MARGIN_X} />
 
-          {editable ? (
-            <View style={styles.addRow}>
-              <TextInput
-                ref={inputRef}
-                value={draft}
-                onChangeText={setDraft}
-                placeholder="Add an item…"
-                placeholderTextColor={colors.inkSoft}
-                style={styles.addInput}
-                returnKeyType="done"
-                blurOnSubmit={false}
-                onSubmitEditing={add}
-              />
-              <Pressable style={styles.addBtn} onPress={add} accessibilityLabel="Add item">
-                <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900', marginTop: -2 }}>+</Text>
-              </Pressable>
+                  {/* title area */}
+                  <View style={styles.header}>
+                    <Donut size={74} pose="basket" holeColor={list.color} />
+                    <View style={{ flex: 1 }}>
+                      {editingName ? (
+                        <TextInput
+                          autoFocus
+                          defaultValue={list.name}
+                          style={styles.title}
+                          onSubmitEditing={(e) => {
+                            store.updateList(list.id, { name: e.nativeEvent.text.trim() || list.name });
+                            setEditingName(false);
+                          }}
+                          onBlur={() => setEditingName(false)}
+                        />
+                      ) : (
+                        <Pressable onPress={() => editable && setEditingName(true)}>
+                          <Text style={styles.title} numberOfLines={1}>
+                            {list.name}
+                          </Text>
+                        </Pressable>
+                      )}
+                      <View style={styles.meta}>
+                        <Pressable disabled={!editable} onPress={() => setDeadlineFor('list')}>
+                          <Text style={styles.pencil}>⏰ {list.deadline ? formatDeadline(list.deadline) : 'no deadline'}</Text>
+                        </Pressable>
+                        <Text style={styles.pencil}>
+                          · {list.members.map((m) => `${m.name} (${ROLE_INFO[m.role].label.toLowerCase()})`).join(', ')}
+                        </Text>
+                        {role === 'owner' && (
+                          <Pressable
+                            onPress={() =>
+                              Alert.alert('Invite people', 'Sharing lists with other phones is coming in the next version! 🍩')
+                            }
+                          >
+                            <Text style={[styles.pencil, { color: colors.frostingDark }]}> + invite</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* items, one per line */}
+                  {list.items.map((item) => (
+                    <ItemLine
+                      key={item.id}
+                      item={item}
+                      animate={justToggled === item.id && item.done}
+                      editable={editable}
+                      menuOpen={menuFor === item.id}
+                      onToggle={() => toggle(item)}
+                      onLongPress={() => editable && setMenuFor(menuFor === item.id ? null : item.id)}
+                      onDeadline={() => {
+                        setMenuFor(null);
+                        setDeadlineFor(item);
+                      }}
+                      onDelete={() => {
+                        setMenuFor(null);
+                        store.deleteItem(list.id, item.id);
+                      }}
+                    />
+                  ))}
+
+                  {editable && !allDone && (
+                    <View style={styles.row}>
+                      <TextInput
+                        ref={inputRef}
+                        value={draft}
+                        onChangeText={setDraft}
+                        placeholder="+ write something…"
+                        placeholderTextColor="rgba(34,52,143,0.35)"
+                        style={[styles.itemText, styles.input]}
+                        returnKeyType="done"
+                        blurOnSubmit={false}
+                        onSubmitEditing={add}
+                      />
+                    </View>
+                  )}
+
+                  {allDone && (
+                    <View style={styles.doneBox}>
+                      <Text style={styles.doneText}>All done! ✓</Text>
+                      <HandButton label="✊ Crumple & throw it!" big onPress={() => router.push(`/toss/${list.id}`)} color={colors.danger} />
+                    </View>
+                  )}
+
+                  {list.items.length === 0 && (
+                    <Text style={[styles.pencil, { marginLeft: MARGIN_X + 12, marginTop: 6 }]}>
+                      tip: tap an item to cross it out · hold it for more
+                    </Text>
+                  )}
+                  {!editable && <Text style={[styles.pencil, { textAlign: 'center', marginTop: 12 }]}>You can only read this list.</Text>}
+                </View>
+              </ScrollView>
             </View>
-          ) : (
-            <Text style={[font.small, { textAlign: 'center', padding: 12 }]}>You can view this list but not edit it.</Text>
-          )}
-        </View>
-      </KeyboardAvoidingView>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
 
       <DeadlineSheet
         visible={deadlineFor !== null}
@@ -199,107 +226,98 @@ export default function ListScreen() {
           else if (deadlineFor) store.setItemDeadline(list.id, deadlineFor.id, d);
         }}
       />
-    </SafeAreaView>
+    </Desk>
   );
 }
 
-function ItemRow({
+function ItemLine({
   item,
+  animate,
   editable,
+  menuOpen,
   onToggle,
-  onDelete,
+  onLongPress,
   onDeadline,
+  onDelete,
 }: {
   item: Item;
+  animate: boolean;
   editable: boolean;
+  menuOpen: boolean;
   onToggle: () => void;
-  onDelete: () => void;
+  onLongPress: () => void;
   onDeadline: () => void;
+  onDelete: () => void;
 }) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
   const overdue = item.deadline !== undefined && !item.done && item.deadline < Date.now();
   return (
-    <View style={styles.item}>
-      <Pressable onPress={onToggle} disabled={!editable} style={styles.itemMain} hitSlop={6}>
-        <View style={[styles.check, item.done && styles.checkOn]}>{item.done && <Text style={styles.tick}>✓</Text>}</View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.itemText, item.done && styles.itemDone]}>{item.text}</Text>
-          {item.deadline !== undefined && (
-            <Text style={[font.small, overdue && { color: colors.danger, fontWeight: '700' }]}>
-              ⏰ {formatDeadline(item.deadline)}
-            </Text>
-          )}
+    <Pressable onPress={onToggle} onLongPress={onLongPress} delayLongPress={350} disabled={!editable} style={styles.row}>
+      <View style={{ flexShrink: 1 }}>
+        <View
+          style={{ alignSelf: 'flex-start' }}
+          onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+        >
+          <Text style={[styles.itemText, item.done && { opacity: 0.75 }]} numberOfLines={1}>
+            {item.text}
+          </Text>
+          {item.done && size.w > 0 && <HandStrike seed={item.id} width={size.w} height={size.h} animate={animate} />}
         </View>
-      </Pressable>
-      {editable && (
-        <>
-          <Pressable onPress={onDeadline} hitSlop={8} style={styles.iconBtn} accessibilityLabel="Set deadline">
-            <ClockIcon color={item.deadline ? colors.frosting : colors.inkSoft} />
+      </View>
+      <View style={{ flex: 1 }} />
+      {menuOpen ? (
+        <View style={styles.menu}>
+          <Pressable onPress={onDeadline} hitSlop={6}>
+            <Text style={styles.menuText}>⏰ deadline</Text>
           </Pressable>
-          <Pressable onPress={onDelete} hitSlop={8} style={styles.iconBtn} accessibilityLabel="Delete item">
-            <TrashIcon color={colors.inkSoft} />
+          <Pressable onPress={onDelete} hitSlop={6}>
+            <Text style={[styles.menuText, { color: colors.danger }]}>✕ erase</Text>
           </Pressable>
-        </>
+        </View>
+      ) : (
+        item.deadline !== undefined &&
+        !item.done && (
+          <Text style={[styles.pencil, overdue && { color: colors.danger }]} numberOfLines={1}>
+            ⏰ {formatDeadline(item.deadline)}
+          </Text>
+        )
       )}
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 10 },
-  paper: {
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 6 },
+  deskText: { fontFamily: fonts.handBold, fontSize: 26, color: '#4A2E14' },
+  gone: { fontFamily: fonts.handBold, fontSize: 34, color: '#4A2E14', marginBottom: 12 },
+  pad: {
     flex: 1,
-    backgroundColor: colors.surface,
-    marginHorizontal: 12,
-    marginBottom: 8,
-    borderRadius: radius.lg,
-    paddingHorizontal: 18,
-    paddingTop: 10,
+    marginHorizontal: 10,
+    marginBottom: 6,
+    shadowColor: '#3A2410',
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 2, height: 6 },
+    elevation: 6,
+    transform: [{ rotate: '-0.5deg' }],
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  nameInput: { borderBottomWidth: 2, borderColor: colors.frosting, paddingVertical: 2 },
-  deadlineChip: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  members: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 10 },
-  member: { borderWidth: 1.5, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  memberText: { fontSize: 12, fontWeight: '700', color: colors.inkSoft },
-  item: {
+  page: { flex: 1, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, overflow: 'hidden' },
+  header: { height: HEADER, flexDirection: 'row', alignItems: 'center', paddingLeft: 4, paddingRight: 12, gap: 2 },
+  title: { fontFamily: fonts.handBold, fontSize: 40, color: colors.ink, padding: 0 },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  pencil: { fontFamily: fonts.print, fontSize: 14, color: colors.pencil },
+  row: {
+    height: LINE,
     flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1.5,
-    borderColor: colors.line,
-    paddingVertical: 12,
+    alignItems: 'flex-end',
+    paddingLeft: MARGIN_X + 12,
+    paddingRight: 12,
+    paddingBottom: 2,
   },
-  itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  check: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2.5,
-    borderColor: colors.frosting,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkOn: { backgroundColor: colors.frosting },
-  tick: { color: '#fff', fontWeight: '900', fontSize: 14 },
-  itemText: { fontSize: 17, color: colors.ink },
-  itemDone: { textDecorationLine: 'line-through', color: colors.inkSoft },
-  iconBtn: { padding: 6 },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  addInput: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  addBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.frosting,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  itemText: { fontFamily: fonts.hand, fontSize: 30, lineHeight: 34, color: colors.ink },
+  input: { flex: 1, padding: 0, margin: 0, height: 34, outlineWidth: 0 },
+  menu: { flexDirection: 'row', gap: 14, paddingBottom: 6 },
+  menuText: { fontFamily: fonts.handBold, fontSize: 20, color: colors.ink },
+  doneBox: { alignItems: 'center', marginTop: LINE * 0.5, gap: 6 },
+  doneText: { fontFamily: fonts.handBold, fontSize: 36, color: colors.danger, transform: [{ rotate: '-3deg' }] },
 });

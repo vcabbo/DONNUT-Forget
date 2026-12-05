@@ -57,16 +57,36 @@ export interface Profile {
 }
 
 export interface Settings {
+  sound: boolean;
   storeReminders: boolean;
   autoStores: boolean;
   pinnedStores: Store[];
   autoStoresCache: Store[];
 }
 
+/** A finished list that was crumpled and thrown away. */
+export interface TrashedList {
+  list: ShoppingList;
+  trashedAt: number;
+  hit: boolean; // landed in the bin (false = picked up from the floor)
+  swish: boolean; // in without touching anything
+  tries: number;
+}
+
+export interface GameStats {
+  streak: number; // consecutive throws that went in
+  best: number;
+  throws: number;
+  hits: number;
+  swishes: number;
+}
+
 export interface AppState {
   profile: Profile;
   lists: ShoppingList[];
   settings: Settings;
+  trash: TrashedList[];
+  game: GameStats;
 }
 
 export const DAY = 24 * 60 * 60 * 1000;

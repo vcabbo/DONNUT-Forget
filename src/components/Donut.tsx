@@ -26,30 +26,40 @@ const SPRINKLES = [
   { x: 43, y: 60, r: -70, c: '#FFE066' },
 ];
 
-export function Donut({ size = 96, pose = 'wave' }: { size?: number; pose?: Pose }) {
+export function Donut({
+  size = 96,
+  pose = 'wave',
+  mood = 'happy',
+  holeColor = colors.paper,
+}: {
+  size?: number;
+  pose?: Pose;
+  mood?: 'happy' | 'sad' | 'wow';
+  holeColor?: string;
+}) {
   const stroke = colors.ink;
   return (
     <Svg width={size} height={size} viewBox="0 0 140 140">
       {/* legs */}
-      <Line x1={58} y1={100} x2={54} y2={124} stroke={stroke} strokeWidth={3.5} strokeLinecap="round" />
-      <Line x1={82} y1={100} x2={86} y2={124} stroke={stroke} strokeWidth={3.5} strokeLinecap="round" />
+      <Line x1={58} y1={100} x2={54} y2={124} stroke={stroke} strokeWidth={3} strokeLinecap="round" />
+      <Line x1={82} y1={100} x2={86} y2={124} stroke={stroke} strokeWidth={3} strokeLinecap="round" />
       <Ellipse cx={49} cy={126} rx={9} ry={5} fill={stroke} />
       <Ellipse cx={91} cy={126} rx={9} ry={5} fill={stroke} />
 
       {/* arms */}
       {pose === 'wave' && (
         <G>
-          <Path d="M36 70 Q22 60 16 44" stroke={stroke} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+          <Path d="M36 70 Q22 60 16 44" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />
           <Circle cx={15} cy={40} r={6} fill="#fff" stroke={stroke} strokeWidth={3} />
-          <Path d="M104 70 Q118 58 124 42" stroke={stroke} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+          <Path d="M104 70 Q118 58 124 42" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />
           <Circle cx={125} cy={38} r={6} fill="#fff" stroke={stroke} strokeWidth={3} />
         </G>
       )}
       {pose === 'basket' && (
         <G>
-          <Path d="M36 72 Q24 80 22 92" stroke={stroke} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+          <Path d="M36 72 Q24 80 22 92" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />
           <Circle cx={22} cy={95} r={6} fill="#fff" stroke={stroke} strokeWidth={3} />
-          <Path d="M104 72 Q114 80 116 88" stroke={stroke} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+          <Path d="M104 72 Q114 80 116 88" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />
           {/* little basket */}
           <Path d="M108 86 Q118 72 128 86" stroke={stroke} strokeWidth={3} fill="none" />
           <Path d="M104 88 L132 88 L127 106 L109 106 Z" fill={colors.dough} stroke={stroke} strokeWidth={3} strokeLinejoin="round" />
@@ -60,13 +70,13 @@ export function Donut({ size = 96, pose = 'wave' }: { size?: number; pose?: Pose
       )}
       {pose === 'idle' && (
         <G>
-          <Path d="M36 72 Q26 82 26 94" stroke={stroke} strokeWidth={3.5} fill="none" strokeLinecap="round" />
-          <Path d="M104 72 Q114 82 114 94" stroke={stroke} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+          <Path d="M36 72 Q26 82 26 94" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />
+          <Path d="M104 72 Q114 82 114 94" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />
         </G>
       )}
 
       {/* dough + frosting */}
-      <Circle cx={70} cy={70} r={38} fill={colors.dough} stroke={stroke} strokeWidth={3.5} />
+      <Circle cx={70} cy={70} r={38} fill={colors.dough} stroke={stroke} strokeWidth={3} />
       <Path d={FROSTING} fill={colors.frosting} />
       {SPRINKLES.map((s, i) => (
         <Rect
@@ -91,8 +101,10 @@ export function Donut({ size = 96, pose = 'wave' }: { size?: number; pose?: Pose
       ))}
 
       {/* the hole (mouth "O") and a smile */}
-      <Ellipse cx={70} cy={71} rx={8} ry={7} fill={colors.bg} stroke={colors.doughDark} strokeWidth={3} />
-      <Path d="M62 84 Q70 91 78 84" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />
+      <Ellipse cx={70} cy={71} rx={8} ry={7} fill={holeColor} stroke={stroke} strokeWidth={2.5} />
+      {mood === 'happy' && <Path d="M61 84 Q70 92 79 83" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />}
+      {mood === 'sad' && <Path d="M62 90 Q70 83 78 90" stroke={stroke} strokeWidth={3} fill="none" strokeLinecap="round" />}
+      {mood === 'wow' && <Ellipse cx={70} cy={88} rx={4} ry={4.5} fill={stroke} />}
     </Svg>
   );
 }

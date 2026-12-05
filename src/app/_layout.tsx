@@ -1,31 +1,46 @@
 import '../lib/storeReminders'; // registers the background store task at startup
+import { Caveat_400Regular, Caveat_700Bold } from '@expo-google-fonts/caveat';
+import { PatrickHand_400Regular } from '@expo-google-fonts/patrick-hand';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { setMuted } from '../lib/sfx';
+import { skiaReady } from '../lib/skiaReady';
 import { StoreProvider, useStore } from '../lib/store';
 import { syncGeofences } from '../lib/storeReminders';
 import { colors } from '../lib/theme';
 
-/** Keeps the store geofences in step with the settings. */
-function GeofenceSync() {
+/** Keeps the store geofences and sound setting in step with the settings. */
+function SettingsSync() {
   const { state, loaded } = useStore();
   const { settings } = state;
   useEffect(() => {
     if (loaded) syncGeofences(settings).catch(() => {});
-  }, [loaded, settings.storeReminders, settings.autoStores, settings.pinnedStores, settings.autoStoresCache]);
+  }, [loaded, settings.storeReminders, settings.autoStores, settings.pinnedStores, settings.autoStoresCache]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setMuted(!settings.sound), [settings.sound]);
   return null;
 }
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({ Caveat_400Regular, Caveat_700Bold, PatrickHand_400Regular });
+  const [skia, setSkia] = useState(false);
+  useEffect(() => {
+    skiaReady().then(() => setSkia(true));
+  }, []);
+  if (!fontsLoaded || !skia) return null;
+
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <GeofenceSync />
+        <SettingsSync />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="list/[id]" />
+          <Stack.Screen name="toss/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
+          <Stack.Screen name="trash/[id]" options={{ presentation: 'modal' }} />
         </Stack>
       </StoreProvider>
     </SafeAreaProvider>

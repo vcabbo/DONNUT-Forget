@@ -11,7 +11,10 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.donnutforget.app",
       "infoPlist": {
-        "UIBackgroundModes": ["location", "remote-notification"]
+        "UIBackgroundModes": [
+          "location",
+          "remote-notification"
+        ]
       }
     },
     "android": {
@@ -44,7 +47,9 @@
         {
           "color": "#FF6FA8"
         }
-      ]
+      ],
+      "expo-audio",
+      "expo-font"
     ]
   }
 }

@@ -10,7 +10,10 @@ export function initialState(): AppState {
   return {
     profile: { id: uid(), name: 'Me' },
     lists: [],
+    trash: [],
+    game: { streak: 0, best: 0, throws: 0, hits: 0, swishes: 0 },
     settings: {
+      sound: true,
       storeReminders: false,
       autoStores: true,
       pinnedStores: [],
@@ -29,6 +32,8 @@ export async function loadState(): Promise<AppState> {
       profile: parsed.profile ?? base.profile,
       lists: parsed.lists ?? [],
       settings: { ...base.settings, ...parsed.settings },
+      trash: parsed.trash ?? [],
+      game: { ...base.game, ...parsed.game },
     };
   } catch {
     return initialState();

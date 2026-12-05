@@ -1,71 +1,78 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Donut } from '../../components/Donut';
+import { notebook, NotebookPage } from '../../components/NotebookPage';
+import { HandBox } from '../../components/Paper';
 import { useStore } from '../../lib/store';
-import { colors, font, radius } from '../../lib/theme';
+import { colors, fonts } from '../../lib/theme';
 import { ROLE_INFO, Role } from '../../lib/types';
 
 export default function ProfileScreen() {
   const { state, setProfileName } = useStore();
   const [name, setName] = useState(state.profile.name);
+  const { game } = state;
 
-  const lists = state.lists.length;
   const items = state.lists.reduce((n, l) => n + l.items.length, 0);
   const done = state.lists.reduce((n, l) => n + l.items.filter((i) => i.done).length, 0);
+  const accuracy = game.throws ? Math.round((game.hits / game.throws) * 100) : 0;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 18, gap: 16, paddingBottom: 40 }}>
-        <View style={{ alignItems: 'center' }}>
-          <Donut size={120} pose="idle" />
+    <NotebookPage title="Me" seed="profile">
+      <View style={styles.top}>
+        <Donut size={96} pose="wave" holeColor={colors.paperWhite} />
+        <View style={{ flex: 1 }}>
           <TextInput
             value={name}
             onChangeText={setName}
             onEndEditing={() => setProfileName(name)}
             onBlur={() => setProfileName(name)}
-            style={[font.title, styles.name]}
-            placeholder="Your name"
-            placeholderTextColor={colors.inkSoft}
+            style={styles.name}
+            placeholder="your name"
+            placeholderTextColor="rgba(34,52,143,0.35)"
           />
-          <Text style={font.small}>Tap your name to change it</Text>
+          <Text style={notebook.small}>tap your name to change it</Text>
         </View>
+      </View>
 
-        <View style={styles.stats}>
-          <Stat n={lists} label="lists" />
-          <Stat n={items - done} label="to get" />
-          <Stat n={done} label="done" />
-        </View>
+      <Text style={notebook.h}>🏀 Throwing</Text>
+      <View style={styles.stats}>
+        <Stat seed="st1" n={`🔥${game.streak}`} label="streak" color={colors.danger} />
+        <Stat seed="st2" n={`${game.best}`} label="best" />
+        <Stat seed="st3" n={`${game.swishes}`} label="swishes" />
+        <Stat seed="st4" n={`${accuracy}%`} label="in the bin" />
+      </View>
 
-        <View style={styles.card}>
-          <Text style={font.h2}>👥 Roles in a shared list</Text>
-          {(Object.keys(ROLE_INFO) as Role[]).map((r) => (
-            <View key={r} style={{ marginTop: 8 }}>
-              <Text style={[font.body, { fontWeight: '800' }]}>{ROLE_INFO[r].label}</Text>
-              <Text style={font.small}>{ROLE_INFO[r].description}</Text>
-            </View>
-          ))}
-          <Text style={[font.small, { marginTop: 12, fontStyle: 'italic' }]}>
-            Inviting people to your lists is coming soon. Lists you share will also be saved on their phones, so they work offline.
-          </Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <Text style={notebook.h}>📝 Lists</Text>
+      <Text style={notebook.text}>
+        {state.lists.length} lists · {items - done} to get · {done} crossed out · {state.trash.length} in the trash
+      </Text>
+
+      <Text style={notebook.h}>👥 Roles in a shared list</Text>
+      {(Object.keys(ROLE_INFO) as Role[]).map((r) => (
+        <Text key={r} style={notebook.text}>
+          <Text style={{ fontFamily: fonts.handBold }}>{ROLE_INFO[r].label}:</Text> {ROLE_INFO[r].description}
+        </Text>
+      ))}
+      <Text style={[notebook.small, { marginTop: 8 }]}>
+        Inviting people is coming soon. Shared lists will be saved on their phones too, so they work offline.
+      </Text>
+    </NotebookPage>
   );
 }
 
-function Stat({ n, label }: { n: number; label: string }) {
+function Stat({ seed, n, label, color = colors.ink }: { seed: string; n: string; label: string; color?: string }) {
   return (
-    <View style={styles.stat}>
-      <Text style={{ fontSize: 26, fontWeight: '900', color: colors.frosting }}>{n}</Text>
-      <Text style={font.small}>{label}</Text>
-    </View>
+    <HandBox seed={seed} style={styles.stat}>
+      <Text style={[styles.statN, { color }]}>{n}</Text>
+      <Text style={notebook.small}>{label}</Text>
+    </HandBox>
   );
 }
 
 const styles = StyleSheet.create({
-  name: { textAlign: 'center', minWidth: 160, marginTop: 8 },
-  stats: { flexDirection: 'row', gap: 12 },
-  stat: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg, padding: 14, alignItems: 'center' },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: -40 },
+  name: { fontFamily: fonts.handBold, fontSize: 40, color: colors.ink, padding: 0, outlineWidth: 0 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
+  stat: { paddingHorizontal: 12, paddingVertical: 6, alignItems: 'center', minWidth: 70 },
+  statN: { fontFamily: fonts.handBold, fontSize: 30 },
 });

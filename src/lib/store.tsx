@@ -169,6 +169,54 @@ function useProvideStore() {
         }));
       },
 
+      /** Throw result for a finished list. hit → into the bin; final miss → streak lost. */
+      finishThrow(listId: string, result: { hit: boolean; swish: boolean; tries: number }) {
+        const list = getList(listId);
+        if (!list) return;
+        cancel(list.notificationId);
+        list.items.forEach((i) => cancel(i.notificationId));
+        mutate((s) => {
+          const streak = result.hit ? s.game.streak + 1 : 0;
+          return {
+            ...s,
+            lists: s.lists.filter((l) => l.id !== listId),
+            trash: [{ list, trashedAt: Date.now(), ...result }, ...s.trash],
+            game: {
+              streak,
+              best: Math.max(s.game.best, streak),
+              throws: s.game.throws + result.tries,
+              hits: s.game.hits + (result.hit ? 1 : 0),
+              swishes: s.game.swishes + (result.swish ? 1 : 0),
+            },
+          };
+        });
+      },
+
+      /** Take a list out of the trash and use it again (all items unchecked). */
+      reuseFromTrash(listId: string) {
+        const t = ref.current.trash.find((x) => x.list.id === listId);
+        if (!t) return;
+        const now = Date.now();
+        const list = {
+          ...t.list,
+          deadline: undefined,
+          notificationId: undefined,
+          createdAt: now,
+          updatedAt: now,
+          version: t.list.version + 1,
+          items: t.list.items.map((i) => ({ ...i, done: false, deadline: undefined, notificationId: undefined })),
+        };
+        mutate((s) => ({ ...s, trash: s.trash.filter((x) => x.list.id !== listId), lists: [list, ...s.lists] }));
+      },
+
+      deleteFromTrash(listId: string) {
+        mutate((s) => ({ ...s, trash: s.trash.filter((x) => x.list.id !== listId) }));
+      },
+
+      emptyTrash() {
+        mutate((s) => ({ ...s, trash: [] }));
+      },
+
       /** Reload from disk (the background store task may have written to it). */
       async reload() {
         const s = await loadState();

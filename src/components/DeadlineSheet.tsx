@@ -1,7 +1,8 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import React, { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, font, radius } from '../lib/theme';
+import { colors, fonts } from '../lib/theme';
+import { HandButton, TornEdge } from './Paper';
 
 function at(daysFromNow: number, hour: number) {
   const d = new Date();
@@ -70,19 +71,18 @@ export function DeadlineSheet({ visible, title, value, onClose, onChange }: Prop
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
+      <TornEdge seed="deadline" color={colors.paperWhite} />
       <View style={styles.sheet}>
-        <Text style={font.h2}>{title}</Text>
-        <Text style={[font.small, { marginBottom: 12 }]}>
-          {value ? `Now: ${formatDeadline(value)}` : 'Optional — you get a notification when it is due.'}
+        <Text style={styles.title} numberOfLines={1}>{title}</Text>
+        <Text style={styles.small}>
+          {value ? `now: ${formatDeadline(value)}` : 'optional: you get a notification when it is due'}
         </Text>
 
         <View style={styles.chips}>
           {presets
             .filter(([, ts]) => ts > Date.now())
             .map(([label, ts]) => (
-              <Pressable key={label} style={styles.chip} onPress={() => pick(ts)}>
-                <Text style={styles.chipText}>{label}</Text>
-              </Pressable>
+              <HandButton key={label} label={label} onPress={() => pick(ts)} />
             ))}
         </View>
 
@@ -93,24 +93,16 @@ export function DeadlineSheet({ visible, title, value, onClose, onChange }: Prop
               mode="datetime"
               display="inline"
               minimumDate={new Date()}
-              accentColor={colors.frosting}
+              accentColor={colors.ink}
               onChange={(_, d) => d && setCustom(d)}
             />
-            <Pressable style={styles.primary} onPress={() => pick(custom.getTime())}>
-              <Text style={styles.primaryText}>Set {formatDeadline(custom.getTime())}</Text>
-            </Pressable>
+            <HandButton label={`set ${formatDeadline(custom.getTime())}`} big onPress={() => pick(custom.getTime())} style={{ alignSelf: 'center' }} />
           </>
         )}
-        {Platform.OS === 'android' && (
-          <Pressable style={styles.primary} onPress={openAndroid}>
-            <Text style={styles.primaryText}>Pick date & time…</Text>
-          </Pressable>
-        )}
+        {Platform.OS === 'android' && <HandButton label="pick date & time…" big onPress={openAndroid} style={{ alignSelf: 'center' }} />}
 
         {value !== undefined && (
-          <Pressable style={styles.clear} onPress={() => pick(undefined)}>
-            <Text style={{ color: colors.danger, fontWeight: '700' }}>Remove deadline</Text>
-          </Pressable>
+          <HandButton label="erase deadline" color={colors.danger} onPress={() => pick(undefined)} style={{ alignSelf: 'center', marginTop: 10 }} />
         )}
       </View>
     </Modal>
@@ -118,18 +110,9 @@ export function DeadlineSheet({ visible, title, value, onClose, onChange }: Prop
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(74,44,42,0.35)' },
-  sheet: {
-    backgroundColor: colors.surface,
-    padding: 20,
-    paddingBottom: 36,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  chip: { backgroundColor: '#FFE3EE', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
-  chipText: { color: colors.frostingDark, fontWeight: '700' },
-  primary: { backgroundColor: colors.frosting, padding: 14, borderRadius: radius.md, alignItems: 'center', marginTop: 8 },
-  primaryText: { color: '#fff', fontWeight: '800', fontSize: 16 },
-  clear: { alignItems: 'center', padding: 14 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(40,25,10,0.4)' },
+  sheet: { backgroundColor: colors.paperWhite, padding: 20, paddingBottom: 40, gap: 6 },
+  title: { fontFamily: fonts.handBold, fontSize: 32, color: colors.ink },
+  small: { fontFamily: fonts.print, fontSize: 15, color: colors.pencil, marginBottom: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
 });

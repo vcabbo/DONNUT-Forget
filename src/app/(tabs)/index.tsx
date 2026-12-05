@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { Donut } from '../../components/Donut';
-import { PlusIcon } from '../../components/Icons';
 import { ListCard } from '../../components/ListCard';
 import { NewListSheet } from '../../components/NewListSheet';
+import { Desk, HandBox } from '../../components/Paper';
+import { wobblyCircle, wobblyLine } from '../../lib/handdrawn';
 import { useStore } from '../../lib/store';
-import { colors, font, listColors } from '../../lib/theme';
+import { colors, fonts, listColors } from '../../lib/theme';
 
 export default function Home() {
   const { state, createList } = useStore();
@@ -15,71 +17,68 @@ export default function Home() {
   const lists = [...state.lists].sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.header}>
-        <Donut size={84} pose="wave" />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.brand}>DONNUT</Text>
-          <Text style={styles.brand2}>FORGET</Text>
-        </View>
-        <Pressable style={styles.fab} onPress={() => setCreating(true)} accessibilityLabel="New list">
-          <PlusIcon color="#fff" />
-        </Pressable>
-      </View>
-
-      <FlatList
-        data={lists}
-        keyExtractor={(l) => l.id}
-        numColumns={2}
-        columnWrapperStyle={{ gap: 14 }}
-        contentContainerStyle={{ gap: 14, padding: 18, paddingBottom: 40, flexGrow: 1 }}
-        renderItem={({ item, index }) => (
-          <>
-            <ListCard list={item} />
-            {index === lists.length - 1 && lists.length % 2 === 1 && <View style={{ flex: 1 }} />}
-          </>
-        )}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Donut size={140} pose="basket" />
-            <Text style={[font.h2, { marginTop: 12 }]}>No lists yet</Text>
-            <Text style={[font.small, { textAlign: 'center', marginTop: 4 }]}>
-              Tap the pink + to make your first list.{'\n'}Donut forget the milk!
-            </Text>
+    <Desk>
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <View style={styles.header}>
+          <Donut size={84} pose="wave" holeColor={colors.bg} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.brand}>Donnut</Text>
+            <Text style={styles.brand2}>Forget</Text>
           </View>
-        }
-      />
+          <HandBox seed="homestreak" fill="#FFF3C4" style={styles.streak}>
+            <Text style={styles.streakText}>🔥 {state.game.streak}</Text>
+          </HandBox>
+          <Pressable onPress={() => setCreating(true)} accessibilityLabel="New list" style={({ pressed }) => [styles.plus, pressed && { transform: [{ scale: 0.92 }] }]}>
+            <Svg width={58} height={58}>
+              <Path d={wobblyCircle('plus', 29, 29, 25)} stroke={colors.danger} strokeWidth={3} fill="rgba(255,255,255,0.6)" />
+              <Path d={wobblyLine('p1', 29, 16, 29, 42, 0.8) + ' ' + wobblyLine('p2', 16, 29, 42, 29, 0.8)} stroke={colors.danger} strokeWidth={3.6} strokeLinecap="round" fill="none" />
+            </Svg>
+          </Pressable>
+        </View>
 
-      <NewListSheet
-        visible={creating}
-        defaultColor={listColors[state.lists.length % listColors.length]}
-        onClose={() => setCreating(false)}
-        onCreate={(name, grocery, color) => {
-          const id = createList(name, grocery, color);
-          router.push(`/list/${id}`);
-        }}
-      />
-    </SafeAreaView>
+        <FlatList
+          data={lists}
+          keyExtractor={(l) => l.id}
+          numColumns={2}
+          columnWrapperStyle={{ gap: 18 }}
+          contentContainerStyle={{ gap: 22, padding: 18, paddingTop: 14, paddingBottom: 40, flexGrow: 1 }}
+          renderItem={({ item, index }) => (
+            <>
+              <ListCard list={item} />
+              {index === lists.length - 1 && lists.length % 2 === 1 && <View style={{ flex: 1 }} />}
+            </>
+          )}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Donut size={140} pose="basket" holeColor={colors.bg} />
+              <Text style={styles.emptyTitle}>No lists yet</Text>
+              <Text style={styles.emptySub}>Tap the red + to start one.{'\n'}Donut forget the milk!</Text>
+            </View>
+          }
+        />
+
+        <NewListSheet
+          visible={creating}
+          defaultColor={listColors[state.lists.length % listColors.length]}
+          onClose={() => setCreating(false)}
+          onCreate={(name, grocery, color) => {
+            const id = createList(name, grocery, color);
+            router.push(`/list/${id}`);
+          }}
+        />
+      </SafeAreaView>
+    </Desk>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 6 },
-  brand: { fontSize: 26, fontWeight: '900', color: colors.frosting, letterSpacing: 1, lineHeight: 28 },
-  brand2: { fontSize: 26, fontWeight: '900', color: colors.ink, letterSpacing: 1, lineHeight: 28 },
-  fab: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: colors.frosting,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.frostingDark,
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 4 },
+  brand: { fontFamily: fonts.handBold, fontSize: 38, color: colors.frostingDark, lineHeight: 38, transform: [{ rotate: '-3deg' }] },
+  brand2: { fontFamily: fonts.handBold, fontSize: 38, color: colors.ink, lineHeight: 38, marginLeft: 18, transform: [{ rotate: '-3deg' }] },
+  streak: { paddingHorizontal: 10, paddingVertical: 2, marginRight: 4, transform: [{ rotate: '4deg' }] },
+  streakText: { fontFamily: fonts.handBold, fontSize: 26, color: colors.danger },
+  plus: { width: 58, height: 58 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
+  emptyTitle: { fontFamily: fonts.handBold, fontSize: 36, color: '#4A2E14', marginTop: 10 },
+  emptySub: { fontFamily: fonts.print, fontSize: 18, color: '#5C3A1A', textAlign: 'center' },
 });

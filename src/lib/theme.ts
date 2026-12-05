@@ -1,25 +1,48 @@
+/** Paper & ballpoint theme. Everything should feel like a real notepad on a desk. */
+
 export const colors = {
-  bg: '#FFF6EC',
-  surface: '#FFFFFF',
-  ink: '#4A2C2A',
-  inkSoft: '#8A6B66',
-  line: '#F0DCCB',
-  frosting: '#FF6FA8',
-  frostingDark: '#E2508C',
-  dough: '#F5C27A',
-  doughDark: '#D99A4E',
-  danger: '#E0524D',
+  // desk
+  bg: '#D8B98F', // wooden desk
+  deskDark: '#B8936A',
+  deskGrain: 'rgba(110,70,35,0.13)',
+  // paper
+  paper: '#FCF5A5', // legal pad yellow
+  paperShade: '#EFE58C',
+  paperWhite: '#FBFAF4',
+  rule: '#A9CFD8', // blue-green rule lines
+  margin: '#E79C9C', // red margin lines
+  // ink
+  ink: '#22348F', // blue ballpoint
+  inkSoft: '#6271B4',
+  pencil: '#5B5B5B',
+  surface: '#FBFAF4',
+  line: '#E6DDB0',
+  // accents (donut)
+  frosting: '#EE6FA4',
+  frostingDark: '#C94C83',
+  dough: '#F4CF8E',
+  doughDark: '#D79E55',
+  danger: '#D8423D', // red pen
   ok: '#3FAE7A',
 };
 
-/** Pastel "frosting" flavours a list card can have. */
-export const listColors = ['#FFD3E4', '#FFE6B8', '#CDEFE0', '#D6E4FF', '#EBDDFF', '#FFD9C7'];
+export const fonts = {
+  hand: 'Caveat_400Regular',
+  handBold: 'Caveat_700Bold',
+  print: 'PatrickHand_400Regular', // neat handwriting for UI text
+};
 
-export const radius = { sm: 10, md: 16, lg: 24 };
+/** Paper colours a list can be written on. */
+export const listColors = ['#FCF5A5', '#FBFAF4', '#FFD8E6', '#D6EDF7', '#DFF3D6', '#FFE2C4'];
+
+export const LINE = 36; // distance between rule lines on a page
+
+export const radius = { sm: 6, md: 10, lg: 14 };
 
 export const font = {
-  title: { fontSize: 28, fontWeight: '900' as const, color: colors.ink, letterSpacing: 0.5 },
-  h2: { fontSize: 18, fontWeight: '800' as const, color: colors.ink },
-  body: { fontSize: 16, color: colors.ink },
-  small: { fontSize: 13, color: colors.inkSoft },
+  title: { fontFamily: fonts.handBold, fontSize: 40, color: colors.ink },
+  h2: { fontFamily: fonts.handBold, fontSize: 28, color: colors.ink },
+  body: { fontFamily: fonts.print, fontSize: 19, color: colors.ink },
+  small: { fontFamily: fonts.print, fontSize: 16, color: colors.inkSoft },
+  item: { fontFamily: fonts.hand, fontSize: 30, color: colors.ink },
 };
