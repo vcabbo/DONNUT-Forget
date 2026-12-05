@@ -13,7 +13,7 @@ import {
   vec,
 } from '@shopify/react-native-skia';
 import React from 'react';
-import { strikeStrokes, wobblyLine, smoothPath } from '../lib/handdrawn';
+import { strikeStrokes } from '../lib/handdrawn';
 import { range, seeded } from '../lib/random';
 import { colors } from '../lib/theme';
 import { ShoppingList } from '../lib/types';
@@ -80,47 +80,6 @@ export async function renderPage(list: ShoppingList, pw: number, ph: number, tit
   return img;
 }
 
-/** Trash can doodle. Local coords: x=0 is the centre, y=0 the rim, y=h the floor. */
-export function makeBinPaths(topW: number, botW: number, h: number) {
-  const tl = -topW / 2;
-  const tr = topW / 2;
-  const bl = -botW / 2;
-  const br = botW / 2;
-  const rimRy = 9;
-  const body = Skia.PathBuilder.Make().moveTo(tl, 0).lineTo(tr, 0).lineTo(br, h).lineTo(bl, h).close().build();
-
-  const outline = [
-    wobblyLine('binL', tl, 0, bl, h, 1),
-    wobblyLine('binR', tr, 0, br, h, 1),
-    wobblyLine('binB', bl - 2, h, br + 2, h, 0.8),
-  ].join(' ');
-
-  // vertical ribs
-  const ribs: string[] = [];
-  for (let i = 1; i < 6; i++) {
-    const f = i / 6;
-    ribs.push(wobblyLine('rib' + i, tl + (tr - tl) * f, rimRy + 8, bl + (br - bl) * f, h - 6, 0.7));
-  }
-
-  const ellipse = (from: number, to: number, ry: number) => {
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= 20; i++) {
-      const a = from + ((to - from) * i) / 20;
-      pts.push([Math.cos(a) * (topW / 2 + 2), Math.sin(a) * ry]);
-    }
-    return smoothPath(pts);
-  };
-
-  return {
-    body,
-    outline: svgPath(outline),
-    ribs: svgPath(ribs.join(' ')),
-    rimBack: svgPath(ellipse(Math.PI, Math.PI * 2, rimRy)),
-    rimFront: svgPath(ellipse(0, Math.PI, rimRy)),
-    inside: Skia.PathBuilder.Make().addOval(Skia.XYWHRect(tl - 2, -rimRy, topW + 4, rimRy * 2)).build(),
-  };
-}
-
 /** Confetti: analytic motion (light paper with air drag), so it can run on the UI thread. */
 export const CONFETTI_COLORS = ['#EE6FA4', '#F4CF8E', '#6FC3EE', '#9BE3B5', '#B79BFF', '#FFE066'];
 export interface Confetto {
@@ -175,20 +134,4 @@ export function confettiPaths(conf: Confetto[], t: number, ox: number, oy: numbe
     p.close();
   }
   return p.build();
-}
-
-/** Hand-drawn wind arrow pointing right (flip with scaleX for left). */
-export function windArrow(len: number) {
-  return svgPath(
-    wobblyLine('windShaft', 0, 0, len, 0, 1.2) +
-      ' ' +
-      wobblyLine('windHead1', len - 12, -8, len + 1, 0, 0.6) +
-      ' ' +
-      wobblyLine('windHead2', len - 12, 8, len + 1, 0, 0.6),
-  );
-}
-
-/** Pencil floor line across the scene. */
-export function floorLine(W: number) {
-  return svgPath(wobblyLine('floor', -10, 0, W + 10, 0, 1.6));
 }

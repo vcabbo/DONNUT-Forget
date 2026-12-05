@@ -10,11 +10,29 @@ Everything is saved on your phone, so it opens and works even without internet.
 
 1. Cross things off: every line is drawn by hand, wobbly and different every time.
 2. Cross off the last item, and the page **crumples into a paper ball** (with crunch sounds and vibration).
-3. **Pull back and let go** to throw it into the trash can.
-   - In without touching anything → **SWISH!** 🏀, then confetti.
-   - Every hit adds 1 to your **🔥 streak**. The higher the streak, the harder it gets:
-     the can moves farther away, wind starts blowing (from 🔥3), the can starts moving (from 🔥6),
-     and the aiming dots disappear.
+3. Throw it into the bin, in a little **3D room** drawn in pencil.
+   **Drag down** (anywhere on the screen) for power and **sideways** to aim, then let go.
+   Only **3 dots** show where the ball starts to go; the rest is up to you.
+   - In without touching anything → **SWISH!** 🏀. Off a shelf, wall or cushion → **Trick shot!** ✨ Then confetti.
+   - Every hit adds 1 to your **🔥 streak** and takes you to the next of **10 levels**:
+
+     | # | Room | What's new |
+     |---|---|---|
+     | 1 | Warm-up | big bin, straight ahead |
+     | 2 | Over there | far away and to the side |
+     | 3 | The box | a box in the way: lob over it |
+     | 4 | Fan on | a fan blows the ball sideways |
+     | 5 | Rolling bin | the bin rides a skateboard left and right |
+     | 6 | Bookshelf | bin hidden behind books: roll it off the slanted shelf |
+     | 7 | Bouncy cushion | a springy cushion bounces the ball over a wall of boxes |
+     | 8 | Bank shot | bin behind a cupboard: bounce it off the back wall |
+     | 9 | Swinging sign | a sign swings in front of the bin + gusty fan |
+     | 10 | The boss | small bin sliding on a cabinet, a moving shelf and wind |
+
+     After level 10 the rooms come back faster, windier and with smaller bins.
+     Each level was tuned with a solver that tried thousands of throws, so every one can be beaten.
+
+     ![The 10 levels](docs/levels.png)
    - **Missed?** Watch videos to throw again: 1st retry = 1 video, 2nd = 1 video, last = 3 videos.
      Miss the last one (or give up) and your streak is gone.
      *(Videos are placeholders for now; Google rewarded ads come later, see `src/lib/ads.ts`.)*
@@ -69,9 +87,11 @@ src/app/                 screens (Expo Router)
   list/[id].tsx          one list
   toss/[id].tsx          the crumple & throw game
   (tabs)/trash.tsx       trash page; trash/[id].tsx one crumpled list
-src/game/physics.ts      ball physics + difficulty levels (pure, testable)
+src/game/physics.ts      3D ball physics + camera projection (pure, testable)
+src/game/levels.ts       the 10 rooms (+ harder remixes after level 10)
+src/game/scene.tsx       draws the room, boxes, shelves, fans and bin in 3D
 src/game/crumple.ts      paper mesh: crumple animation, creases, opened-ball look
-src/game/art.tsx         page texture, trash can, confetti (Skia)
+src/game/art.tsx         page texture, confetti (Skia)
 src/components/          Donut mascot, paper pieces, hand-drawn strike lines
 src/lib/handdrawn.ts     generators for wobbly pen lines / boxes / circles
 src/lib/sfx.ts           sounds + vibration (sounds made by scripts/make-sounds.py)

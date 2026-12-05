@@ -1,94 +1,138 @@
 /**
- * Paper-ball physics, side view, screen pixels (y grows downward).
- * Pure functions so it can be tested without a phone.
+ * Paper-ball physics in a little 3D room.
+ *
+ * World units are centimetres and seconds.
+ *   x → right, y → up, z → away from you (into the screen).
+ * The camera (your eyes) sits at x = 0, y = CAM_Y, z = 0, looking straight ahead.
+ * Pure functions, so every level can be tested (and solved) without a phone.
  */
+import type { Box, LevelDef } from './levels';
 
-export const BALL_R = 22;
-export const GRAVITY = 1800; // px/s²
-const AIR_DRAG = 0.12; // per second
-const WALL_THICK = 3;
-const REST_WALL = 0.38; // bounciness off the can
-const REST_FLOOR = 0.3;
+export const BALL_R = 22; // ball radius in the crumple mesh (screen px, before scaling)
+export const BALL_CM = 8; // real ball radius (cm)
+export const GRAVITY = 980;
+export const CAM_Y = 150;
+const AIR_DRAG = 0.06;
+const REST_FLOOR = 0.32;
+const REST_WALL = 0.45;
+const REST_BIN = 0.3;
 
-export interface Bin {
-  x: number; // centre
-  rimY: number; // top of the can
-  floorY: number;
-  topW: number;
-  botW: number;
-}
+/** Where the ball sits in your hand before a throw. */
+export const START = { x: 0, y: 72, z: 110 };
 
-export interface Level {
-  streak: number;
-  floorY: number;
-  binBaseX: number;
-  binH: number;
-  topW: number;
-  botW: number;
-  windAx: number; // px/s², + = to the right
-  move: { amp: number; period: number } | null;
-  previewDots: number;
-  hand: { x: number; y: number };
-}
-
-export function binAt(level: Level, t: number): Bin {
-  const x = level.move ? level.binBaseX + level.move.amp * Math.sin((2 * Math.PI * t) / level.move.period) : level.binBaseX;
-  return { x, rimY: level.floorY - level.binH, floorY: level.floorY, topW: level.topW, botW: level.botW };
-}
-
-/** Difficulty grows with the streak: farther can, wind, then a moving can, less aim help. */
-export function makeLevel(streak: number, W: number, H: number, rnd: () => number = Math.random): Level {
-  const s = Math.max(0, streak);
-  const floorY = Math.round(H * 0.82);
-  const topW = Math.max(74, 102 - s * 2.4);
-  const move = s >= 6 ? { amp: Math.min(70, 30 + 6 * (s - 6)), period: Math.max(2.2, 3.6 - 0.15 * (s - 6)) } : null;
-  const maxX = W - topW / 2 - 8 - (move?.amp ?? 0);
-  const binBaseX = Math.min(maxX, W * (0.56 + Math.min(s, 7) * 0.04));
-  const wind = s >= 3 ? (rnd() < 0.5 ? -1 : 1) * Math.min(1.3, 0.35 + 0.12 * (s - 3)) * (0.75 + rnd() * 0.25) : 0;
-  return {
-    streak: s,
-    floorY,
-    binBaseX,
-    binH: 118,
-    topW,
-    botW: topW * 0.76,
-    windAx: wind * 260,
-    move,
-    previewDots: s < 2 ? 16 : s < 4 ? 7 : 0,
-    hand: { x: Math.round(W * 0.2), y: floorY - 175 },
-  };
-}
-
-export interface Sim {
+export interface V3 {
   x: number;
   y: number;
-  vx: number;
-  vy: number;
+  z: number;
+}
+
+// ---------- projection
+export interface Cam {
+  W: number;
+  H: number;
+  F: number; // focal length (px)
+  hor: number; // horizon line (px)
+}
+export function makeCam(W: number, H: number): Cam {
+  const F = Math.min(W * 1.5, H * 0.72);
+  return { W, H, F, hor: Math.round(H * 0.34) };
+}
+export function project(cam: Cam, x: number, y: number, z: number) {
+  'worklet';
+  const zz = Math.max(z, 4);
+  return { x: cam.W / 2 + (cam.F * x) / zz, y: cam.hor + (cam.F * (CAM_Y - y)) / zz, s: cam.F / zz };
+}
+
+// ---------- moving things
+export interface Motion {
+  axis: 'x' | 'y' | 'z';
+  amp: number;
+  period: number;
+  phase?: number;
+}
+export function offset(m: Motion | undefined, t: number): V3 {
+  'worklet';
+  if (!m) return { x: 0, y: 0, z: 0 };
+  const d = m.amp * Math.sin((2 * Math.PI * t) / m.period + (m.phase ?? 0));
+  return { x: m.axis === 'x' ? d : 0, y: m.axis === 'y' ? d : 0, z: m.axis === 'z' ? d : 0 };
+}
+function velocityOf(m: Motion | undefined, t: number): V3 {
+  if (!m) return { x: 0, y: 0, z: 0 };
+  const w = (2 * Math.PI) / m.period;
+  const v = m.amp * w * Math.cos(w * t + (m.phase ?? 0));
+  return { x: m.axis === 'x' ? v : 0, y: m.axis === 'y' ? v : 0, z: m.axis === 'z' ? v : 0 };
+}
+
+export function binPos(level: LevelDef, t: number): V3 {
+  const o = offset(level.bin.move, t);
+  return { x: level.bin.x + o.x, y: level.bin.baseY + o.y, z: level.bin.z + o.z };
+}
+export function boxPos(b: Box, t: number): V3 {
+  const o = offset(b.move, t);
+  return { x: b.c.x + o.x, y: b.c.y + o.y, z: b.c.z + o.z };
+}
+/** Fan strength right now (it can pulse). */
+export function windAt(level: LevelDef, x: number, y: number, z: number, t: number) {
+  let ax = 0;
+  for (const f of level.fans) {
+    if (z < f.z1 || z > f.z2 || y > f.yTop) continue;
+    const pulse = f.pulse ? 0.55 + 0.45 * Math.sin((2 * Math.PI * t) / f.pulse) : 1;
+    ax += f.ax * pulse;
+  }
+  void x;
+  return ax;
+}
+
+// ---------- the throw
+export interface Sim {
+  p: V3;
+  v: V3;
   angle: number;
   spin: number;
   t: number;
-  t0: number; // game clock at launch (moving can keeps its rhythm)
+  t0: number;
   rimTouched: boolean;
-  wallTouched: boolean;
+  binTouched: boolean;
   floorTouched: boolean;
+  thingsTouched: number; // shelves, boxes, walls, cushions
   inBin: boolean;
   inAt: number;
   slowFor: number;
   result: null | 'hit' | 'miss';
 }
 
-export type SimEvent = 'rim' | 'wall' | 'floor' | 'in';
+export type SimEvent = 'rim' | 'bin' | 'wall' | 'floor' | 'box' | 'boing' | 'in';
 
-export function launch(x: number, y: number, vx: number, vy: number, t0 = 0): Sim {
+/**
+ * Slingshot: pull down to choose the power, sideways to aim left/right
+ * (the ball goes the opposite way, like a real slingshot).
+ */
+export const MAX_PULL = 220;
+const V_MIN = 380;
+const V_MAX = 830;
+const YAW_PER_PX = 0.005;
+export function pullPower(dy: number) {
+  return Math.max(0, Math.min(1, dy / MAX_PULL));
+}
+export function pullToVelocity(dx: number, dy: number, elevationDeg: number): V3 {
+  const speed = V_MIN + (V_MAX - V_MIN) * pullPower(dy);
+  const yaw = Math.max(-0.8, Math.min(0.8, -dx * YAW_PER_PX));
+  const el = (elevationDeg * Math.PI) / 180;
+  return { x: speed * Math.cos(el) * Math.sin(yaw), y: speed * Math.sin(el), z: speed * Math.cos(el) * Math.cos(yaw) };
+}
+
+export function launch(v: V3, t0 = 0): Sim {
   return {
-    x, y, vx, vy,
+    p: { ...START },
+    v: { ...v },
     angle: 0,
-    spin: vx / BALL_R * 0.6,
+    spin: 6 + v.x / 40,
     t: 0,
     t0,
     rimTouched: false,
-    wallTouched: false,
+    binTouched: false,
     floorTouched: false,
+    thingsTouched: 0,
     inBin: false,
     inAt: 0,
     slowFor: 0,
@@ -96,137 +140,200 @@ export function launch(x: number, y: number, vx: number, vy: number, t0 = 0): Si
   };
 }
 
-/** Pull-back (slingshot) → launch velocity. */
-export const MAX_PULL = 150;
-export const PULL_POWER = 7.6;
-export function pullToVelocity(dx: number, dy: number) {
-  const len = Math.hypot(dx, dy);
-  const k = len > MAX_PULL ? MAX_PULL / len : 1;
-  return { vx: -dx * k * PULL_POWER, vy: -dy * k * PULL_POWER };
-}
-
-/** Where the ball would go (ignores the can) — used for the dotted aim line. */
-export function predict(x: number, y: number, vx: number, vy: number, windAx: number, n: number, every = 0.045) {
-  const pts: { x: number; y: number }[] = [];
+/** The first few points of the flight, for the 3 aiming dots. */
+export function aimDots(level: LevelDef, v: V3, t0: number, times = [0.1, 0.2, 0.3]): V3[] {
+  const s = launch(v, t0);
+  const out: V3[] = [];
   const dt = 1 / 120;
-  let t = 0;
-  let next = every;
-  for (let i = 0; i < 2000 && pts.length < n; i++) {
-    vx += windAx * dt;
-    vy += GRAVITY * dt;
-    vx *= 1 - AIR_DRAG * dt;
-    vy *= 1 - AIR_DRAG * dt;
-    x += vx * dt;
-    y += vy * dt;
-    t += dt;
-    if (t >= next) {
-      pts.push({ x, y });
-      next += every;
-    }
+  for (const T of times) {
+    while (s.t < T - 1e-6) integrate(s, dt, level);
+    out.push({ ...s.p });
   }
-  return pts;
+  return out;
 }
 
-/** Closest point on segment ab to p. Returns point + parameter u∈[0,1]. */
-function closest(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
-  const abx = bx - ax;
-  const aby = by - ay;
-  const u = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / (abx * abx + aby * aby)));
-  return { x: ax + abx * u, y: ay + aby * u, u };
+function integrate(s: Sim, h: number, level: LevelDef) {
+  s.t += h;
+  const ax = s.inBin ? 0 : windAt(level, s.p.x, s.p.y, s.p.z, s.t0 + s.t);
+  s.v.x += ax * h;
+  s.v.y -= GRAVITY * h;
+  const k = 1 - AIR_DRAG * h;
+  s.v.x *= k;
+  s.v.y *= k;
+  s.v.z *= k;
+  s.p.x += s.v.x * h;
+  s.p.y += s.v.y * h;
+  s.p.z += s.v.z * h;
+  s.angle += s.spin * h;
 }
 
-function collideSegment(s: Sim, ax: number, ay: number, bx: number, by: number, emit: (e: SimEvent) => void) {
-  const q = closest(s.x, s.y, ax, ay, bx, by);
-  const dx = s.x - q.x;
-  const dy = s.y - q.y;
-  const d = Math.hypot(dx, dy);
-  const minD = BALL_R + WALL_THICK;
-  if (d >= minD || d === 0) return;
-  const nx = dx / d;
-  const ny = dy / d;
-  s.x = q.x + nx * minD;
-  s.y = q.y + ny * minD;
-  const vn = s.vx * nx + s.vy * ny;
-  if (vn < 0) {
-    s.vx -= (1 + REST_WALL) * vn * nx;
-    s.vy -= (1 + REST_WALL) * vn * ny;
-    // a bit of friction along the wall
-    const tx = -ny;
-    const ty = nx;
-    const vt = s.vx * tx + s.vy * ty;
-    s.vx -= vt * tx * 0.15;
-    s.vy -= vt * ty * 0.15;
-    s.spin = vt / BALL_R;
-    if (-vn > 60) {
-      const isRim = q.u < 0.12;
-      if (isRim && !s.rimTouched) emit('rim');
-      else if (isRim) emit('rim');
-      else emit('wall');
-      if (isRim) s.rimTouched = true;
-      else s.wallTouched = true;
-    }
+/** Bounce off a surface with normal n (unit), moving at velocity w. */
+function bounce(s: Sim, n: V3, depth: number, e: number, friction: number, w: V3 = { x: 0, y: 0, z: 0 }) {
+  s.p.x += n.x * depth;
+  s.p.y += n.y * depth;
+  s.p.z += n.z * depth;
+  const rx = s.v.x - w.x;
+  const ry = s.v.y - w.y;
+  const rz = s.v.z - w.z;
+  const vn = rx * n.x + ry * n.y + rz * n.z;
+  if (vn >= 0) return 0;
+  // springy things only push back on a real hit (no endless bouncing)
+  const k = 1 + (e > 1 && -vn < 150 ? 0.5 : e);
+  let nx = rx - k * vn * n.x;
+  let ny = ry - k * vn * n.y;
+  let nz = rz - k * vn * n.z;
+  // friction on the sliding part
+  const vt = { x: nx - (nx * n.x + ny * n.y + nz * n.z) * n.x, y: 0, z: 0 };
+  const dot = nx * n.x + ny * n.y + nz * n.z;
+  vt.y = ny - dot * n.y;
+  vt.z = nz - dot * n.z;
+  nx -= vt.x * friction;
+  ny -= vt.y * friction;
+  nz -= vt.z * friction;
+  s.v.x = nx + w.x;
+  s.v.y = ny + w.y;
+  s.v.z = nz + w.z;
+  s.spin = (s.spin + Math.hypot(vt.x, vt.z) / BALL_CM) * 0.5;
+  return -vn;
+}
+
+/** Sphere vs (possibly tilted) box. Tilt is a rotation around the z axis. */
+function collideBox(s: Sim, b: Box, t: number, emit: (e: SimEvent) => void) {
+  const c = boxPos(b, t);
+  const cos = Math.cos(b.tilt ?? 0);
+  const sin = Math.sin(b.tilt ?? 0);
+  const dx = s.p.x - c.x;
+  const dy = s.p.y - c.y;
+  const dz = s.p.z - c.z;
+  // into the box's own frame
+  const lx = cos * dx + sin * dy;
+  const ly = -sin * dx + cos * dy;
+  const lz = dz;
+  const qx = Math.max(-b.half.x, Math.min(b.half.x, lx));
+  const qy = Math.max(-b.half.y, Math.min(b.half.y, ly));
+  const qz = Math.max(-b.half.z, Math.min(b.half.z, lz));
+  let nx = lx - qx;
+  let ny = ly - qy;
+  let nz = lz - qz;
+  let d = Math.hypot(nx, ny, nz);
+  let depth: number;
+  if (d >= BALL_CM) return;
+  if (d > 1e-6) {
+    nx /= d;
+    ny /= d;
+    nz /= d;
+    depth = BALL_CM - d;
+  } else {
+    // centre inside the box: leave by the closest face
+    const ex = b.half.x - Math.abs(lx);
+    const ey = b.half.y - Math.abs(ly);
+    const ez = b.half.z - Math.abs(lz);
+    if (ey <= ex && ey <= ez) [nx, ny, nz, d] = [0, Math.sign(ly) || 1, 0, ey];
+    else if (ex <= ez) [nx, ny, nz, d] = [Math.sign(lx) || 1, 0, 0, ex];
+    else [nx, ny, nz, d] = [0, 0, Math.sign(lz) || 1, ez];
+    depth = d + BALL_CM;
+  }
+  // back to the world
+  const n = { x: cos * nx - sin * ny, y: sin * nx + cos * ny, z: nz };
+  const hit = bounce(s, n, depth, b.bounce ?? 0.35, b.bounce && b.bounce > 0.8 ? 0.02 : 0.12, velocityOf(b.move, t));
+  if (hit > 45) {
+    s.thingsTouched++;
+    emit(b.bounce && b.bounce > 0.8 ? 'boing' : 'box');
   }
 }
 
-/** Advance the simulation by dt seconds (sub-stepped). */
-export function step(s: Sim, dt: number, level: Level, W: number, emit: (e: SimEvent) => void) {
+/** Advance the throw by dt seconds (sub-stepped at 240 Hz). */
+export function step(s: Sim, dt: number, level: LevelDef, emit: (e: SimEvent) => void) {
   if (s.result) return s;
   const sub = Math.max(1, Math.ceil(dt / (1 / 240)));
   const h = dt / sub;
+  const R = level.bin.r;
+  const r = BALL_CM;
+  const room = level.room;
   for (let k = 0; k < sub && !s.result; k++) {
-    s.t += h;
-    const bin = binAt(level, s.t0 + s.t);
-    s.vx += level.windAx * h * (s.inBin ? 0 : 1);
-    s.vy += GRAVITY * h;
-    s.vx *= 1 - AIR_DRAG * h;
-    s.vy *= 1 - AIR_DRAG * h;
-    s.x += s.vx * h;
-    s.y += s.vy * h;
-    s.angle += s.spin * h;
+    integrate(s, h, level);
+    const T = s.t0 + s.t;
 
-    // the can: two slanted walls, open on top
-    const lTop = bin.x - bin.topW / 2;
-    const rTop = bin.x + bin.topW / 2;
-    const lBot = bin.x - bin.botW / 2;
-    const rBot = bin.x + bin.botW / 2;
-    collideSegment(s, lTop, bin.rimY, lBot, bin.floorY, emit);
-    collideSegment(s, rTop, bin.rimY, rBot, bin.floorY, emit);
-
-    // floor (also the bottom of the can)
-    if (s.y + BALL_R > bin.floorY) {
-      s.y = bin.floorY - BALL_R;
-      if (s.vy > 0) {
-        if (s.vy > 140 && !s.inBin) emit('floor');
-        s.floorTouched = s.floorTouched || !s.inBin;
-        s.vy = -s.vy * REST_FLOOR;
-        if (Math.abs(s.vy) < 50) s.vy = 0;
-        s.vx *= 0.75;
-        s.spin = s.vx / BALL_R;
+    // floor
+    if (s.p.y < r) {
+      const hit = bounce(s, { x: 0, y: 1, z: 0 }, r - s.p.y, REST_FLOOR, 0.25);
+      if (Math.abs(s.v.y) < 40) s.v.y = 0;
+      if (!s.inBin) {
+        if (hit > 90) emit('floor');
+        s.floorTouched = true;
       }
-      s.vx *= 1 - 2.6 * h; // rolling friction
+      s.v.x *= 1 - 3 * h;
+      s.v.z *= 1 - 3 * h;
+    }
+    // walls of the room (bank shots!)
+    const walls: [V3, number][] = [
+      [{ x: 0, y: 0, z: -1 }, s.p.z + r - room.back],
+      [{ x: 1, y: 0, z: 0 }, -room.half - (s.p.x - r)],
+      [{ x: -1, y: 0, z: 0 }, s.p.x + r - room.half],
+    ];
+    for (const [n, depth] of walls) {
+      if (depth > 0 && bounce(s, n, depth, REST_WALL, 0.15) > 45) {
+        s.thingsTouched++;
+        emit('wall');
+      }
     }
 
-    // inside the can?
-    if (!s.inBin && s.y > bin.rimY + BALL_R * 0.6) {
-      const f = (s.y - bin.rimY) / (bin.floorY - bin.rimY);
-      const left = lTop + (lBot - lTop) * f;
-      const right = rTop + (rBot - rTop) * f;
-      if (s.x > left && s.x < right) {
-        s.inBin = true;
-        s.inAt = s.t;
-        emit('in');
+    // shelves, boxes, cushions…
+    for (const b of level.boxes) collideBox(s, b, T, emit);
+
+    // the bin: an open cylinder with a round rim
+    const bin = binPos(level, T);
+    const top = bin.y + level.bin.h;
+    const bw = velocityOf(level.bin.move, T);
+    const ox = s.p.x - bin.x;
+    const oz = s.p.z - bin.z;
+    const dh = Math.hypot(ox, oz) || 1e-6;
+    const ux = ox / dh;
+    const uz = oz / dh;
+    if (s.p.y < top && s.p.y > bin.y - r) {
+      if (dh < R && dh > R - r) {
+        if (bounce(s, { x: -ux, y: 0, z: -uz }, dh - (R - r), REST_BIN, 0.2, bw) > 45) {
+          s.binTouched = true;
+          emit('bin');
+        }
+      } else if (dh >= R && dh < R + r) {
+        if (bounce(s, { x: ux, y: 0, z: uz }, R + r - dh, REST_BIN, 0.2, bw) > 45) {
+          s.binTouched = true;
+          emit('bin');
+        }
       }
+    }
+    // the rim (a ring at the top)
+    const rx = s.p.x - (bin.x + ux * R);
+    const ry = s.p.y - top;
+    const rz = s.p.z - (bin.z + uz * R);
+    const rd = Math.hypot(rx, ry, rz);
+    if (rd < r && rd > 1e-6) {
+      if (bounce(s, { x: rx / rd, y: ry / rd, z: rz / rd }, r - rd, 0.42, 0.1, bw) > 30) {
+        s.rimTouched = true;
+        emit('rim');
+      }
+    }
+    // the bottom of the bin
+    if (dh < R && s.p.y < bin.y + r && s.p.y > bin.y - r) {
+      bounce(s, { x: 0, y: 1, z: 0 }, bin.y + r - s.p.y, 0.2, 0.3, bw);
+    }
+    // in?
+    if (!s.inBin && dh < R - r * 0.4 && s.p.y < top - r * 0.5 && s.p.y > bin.y - r) {
+      s.inBin = true;
+      s.inAt = s.t;
+      emit('in');
     }
 
     // results
-    if (s.inBin && (s.t - s.inAt > 0.45 || s.y >= bin.floorY - BALL_R - 1)) s.result = 'hit';
-    const speed = Math.hypot(s.vx, s.vy);
-    const onFloor = s.y >= bin.floorY - BALL_R - 0.5;
-    s.slowFor = onFloor && speed < 25 ? s.slowFor + h : 0;
-    if (!s.inBin && (s.slowFor > 0.25 || s.x < -BALL_R * 3 || s.x > W + BALL_R * 3 || s.t > 7)) s.result = 'miss';
+    if (s.inBin && (s.t - s.inAt > 0.4 || s.p.y < bin.y + r * 1.5)) s.result = 'hit';
+    const speed = Math.hypot(s.v.x, s.v.y, s.v.z);
+    s.slowFor = speed < 18 ? s.slowFor + h : 0;
+    if (!s.inBin && (s.slowFor > 0.3 || s.p.z < 20 || s.p.y < -40 || s.t > 8)) s.result = 'miss';
   }
   return s;
 }
 
-/** Is this a "swish" — in without touching rim, walls or floor? */
-export const isSwish = (s: Sim) => s.result === 'hit' && !s.rimTouched && !s.wallTouched && !s.floorTouched;
+export const isSwish = (s: Sim) => s.result === 'hit' && !s.rimTouched && !s.binTouched && !s.floorTouched && s.thingsTouched === 0;
+/** In after bouncing off a shelf, wall or cushion. */
+export const isTrickShot = (s: Sim) => s.result === 'hit' && s.thingsTouched > 0 && !s.floorTouched;
