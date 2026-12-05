@@ -18,6 +18,7 @@ export function initialState(): AppState {
       autoStores: true,
       pinnedStores: [],
       autoStoresCache: [],
+      throwStyle: 'mix',
     },
   };
 }

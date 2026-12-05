@@ -3,7 +3,7 @@
  * the corners towards a lumpy ball and light every facet from a fake 3D normal,
  * which gives crisp crease lines like real paper.
  */
-import { range, seeded } from '../lib/random';
+import { range, seeded } from '../../lib/random';
 
 const NX = 13;
 const NY = 17;

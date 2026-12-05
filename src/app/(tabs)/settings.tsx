@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { notebook, NotebookPage } from '../../components/NotebookPage';
 import { HandButton, HandCheck } from '../../components/Paper';
+import { THROW_STYLES } from '../../game';
 import { ensureNotifications } from '../../lib/notifications';
 import { useStore } from '../../lib/store';
 import { currentPosition, findNearbyStores, MAX_AUTO_STORES, requestLocationAccess } from '../../lib/storeReminders';
@@ -112,6 +113,17 @@ export default function SettingsScreen() {
 
       {busy && <ActivityIndicator color={colors.ink} style={{ marginTop: 8 }} />}
       {msg && <Text style={[notebook.text, { color: colors.danger, marginTop: 8 }]}>{msg}</Text>}
+
+      <Text style={notebook.h}>🏀 Throw style</Text>
+      {THROW_STYLES.map((t) => (
+        <View key={t.id} style={notebook.row}>
+          <HandCheck seed={'style' + t.id} checked={settings.throwStyle === t.id} onPress={() => updateSettings({ throwStyle: t.id })} />
+          <Pressable onPress={() => updateSettings({ throwStyle: t.id })} style={{ flex: 1 }}>
+            <Text style={notebook.text}>{t.label}</Text>
+            <Text style={notebook.small}>{t.hint}</Text>
+          </Pressable>
+        </View>
+      ))}
 
       <Text style={notebook.h}>🔔 Sound & notifications</Text>
       <View style={notebook.row}>

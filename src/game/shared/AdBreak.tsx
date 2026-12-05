@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
-import { HandBox, HandButton } from '../components/Paper';
-import { PLACEHOLDER_SECONDS } from '../lib/ads';
-import { colors, fonts } from '../lib/theme';
+import { HandBox, HandButton } from '../../components/Paper';
+import { PLACEHOLDER_SECONDS } from '../../lib/ads';
+import { colors, fonts } from '../../lib/theme';
 
 /**
  * Placeholder for rewarded videos. Plays `count` "videos" in a row, then calls onDone.

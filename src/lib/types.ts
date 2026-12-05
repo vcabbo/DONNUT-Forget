@@ -62,6 +62,8 @@ export interface Settings {
   autoStores: boolean;
   pinnedStores: Store[];
   autoStoresCache: Store[];
+  /** 'mix' | 'room' | 'sling' (see src/game/index.ts) */
+  throwStyle: 'mix' | 'room' | 'sling';
 }
 
 /** A finished list that was crumpled and thrown away. */

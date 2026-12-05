@@ -6,9 +6,9 @@
  * The camera (your eyes) sits at x = 0, y = CAM_Y, z = 0, looking straight ahead.
  * Pure functions, so every level can be tested (and solved) without a phone.
  */
+import { offset, velocityOf } from '../shared/motion';
 import type { Box, LevelDef } from './levels';
 
-export const BALL_R = 22; // ball radius in the crumple mesh (screen px, before scaling)
 export const BALL_CM = 8; // real ball radius (cm)
 export const GRAVITY = 980;
 export const CAM_Y = 150;
@@ -44,24 +44,8 @@ export function project(cam: Cam, x: number, y: number, z: number) {
 }
 
 // ---------- moving things
-export interface Motion {
-  axis: 'x' | 'y' | 'z';
-  amp: number;
-  period: number;
-  phase?: number;
-}
-export function offset(m: Motion | undefined, t: number): V3 {
-  'worklet';
-  if (!m) return { x: 0, y: 0, z: 0 };
-  const d = m.amp * Math.sin((2 * Math.PI * t) / m.period + (m.phase ?? 0));
-  return { x: m.axis === 'x' ? d : 0, y: m.axis === 'y' ? d : 0, z: m.axis === 'z' ? d : 0 };
-}
-function velocityOf(m: Motion | undefined, t: number): V3 {
-  if (!m) return { x: 0, y: 0, z: 0 };
-  const w = (2 * Math.PI) / m.period;
-  const v = m.amp * w * Math.cos(w * t + (m.phase ?? 0));
-  return { x: m.axis === 'x' ? v : 0, y: m.axis === 'y' ? v : 0, z: m.axis === 'z' ? v : 0 };
-}
+export { offset } from '../shared/motion';
+export type { Motion } from '../shared/motion';
 
 export function binPos(level: LevelDef, t: number): V3 {
   const o = offset(level.bin.move, t);

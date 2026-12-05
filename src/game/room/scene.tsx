@@ -6,8 +6,8 @@
 import { Circle, DashPathEffect, Group, Path, SkFont, SkPath, Skia, Text as SkText } from '@shopify/react-native-skia';
 import React from 'react';
 import { SharedValue, useDerivedValue } from 'react-native-reanimated';
-import { smoothPath, wobblyLine } from '../lib/handdrawn';
-import { colors } from '../lib/theme';
+import { smoothPath, wobblyLine } from '../../lib/handdrawn';
+import { colors } from '../../lib/theme';
 import type { Box, Decor, Fan, LevelDef } from './levels';
 import { BALL_CM, binPos, boxPos, Cam, CAM_Y, Motion, offset, project, V3 } from './physics';
 
@@ -524,6 +524,35 @@ export function BinFrontView({ art }: { art: BinArt }) {
       <Path path={art.ribs} style="stroke" strokeWidth={1.2} color="rgba(34,52,143,0.45)" strokeCap="round" />
       <Path path={art.outline} style="stroke" strokeWidth={2.4} color={INK} strokeCap="round" />
       <Path path={art.rimFront} style="stroke" strokeWidth={3.2} color={INK} strokeCap="round" />
+    </Group>
+  );
+}
+
+/** "The bin is here!": a dashed x-ray outline of the bin and a bobbing arrow above it. */
+export function BinMarker({ art, clock, font }: { art: BinArt; clock: SharedValue<number>; font: SkFont | null }) {
+  const b = art.inside.getBounds();
+  const cx = b.x + b.width / 2;
+  const top = b.y;
+  const bob = useDerivedValue(() => [{ translateY: Math.sin(clock.value * 5) * 5 }]);
+  const arrow = svg(
+    [
+      wobblyLine('mk1', cx, top - 52, cx, top - 12, 0.6),
+      wobblyLine('mk2', cx - 9, top - 22, cx, top - 10, 0.4),
+      wobblyLine('mk3', cx + 9, top - 22, cx, top - 10, 0.4),
+    ].join(' '),
+  );
+  return (
+    <Group>
+      <Path path={art.body} style="stroke" strokeWidth={2} color={colors.danger} opacity={0.75}>
+        <DashPathEffect intervals={[6, 6]} />
+      </Path>
+      <Path path={art.inside} style="stroke" strokeWidth={2} color={colors.danger} opacity={0.75}>
+        <DashPathEffect intervals={[6, 6]} />
+      </Path>
+      <Group transform={bob}>
+        <Path path={arrow} style="stroke" strokeWidth={3} color={colors.danger} strokeCap="round" />
+        {font && <SkText x={cx - font.getTextWidth('bin') / 2} y={top - 58} text="bin" font={font} color={colors.danger} />}
+      </Group>
     </Group>
   );
 }

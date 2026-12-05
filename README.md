@@ -10,29 +10,39 @@ Everything is saved on your phone, so it opens and works even without internet.
 
 1. Cross things off: every line is drawn by hand, wobbly and different every time.
 2. Cross off the last item, and the page **crumples into a paper ball** (with crunch sounds and vibration).
-3. Throw it into the bin, in a little **3D room** drawn in pencil.
-   **Drag down** (anywhere on the screen) for power and **sideways** to aim, then let go.
-   Only **3 dots** show where the ball starts to go; the rest is up to you.
-   - In without touching anything → **SWISH!** 🏀. Off a shelf, wall or cushion → **Trick shot!** ✨ Then confetti.
-   - Every hit adds 1 to your **🔥 streak** and takes you to the next of **10 levels**:
+3. Throw it into the bin. There are **two throw styles** (pick one in ⚙️ Settings → *Throw style*;
+   the default **Mix them up** takes turns):
 
-     | # | Room | What's new |
+   - 🏠 **3D room**: throw *into* a little room drawn in pencil. **Drag down** for power and **sideways** to aim.
+     Only **3 dots** show where the ball starts to go. If the bin is hidden behind something, a red
+     **"bin ↓"** marker shows where it is.
+   - 🎯 **Slingshot**: side view. **Pull back** and let go, like a slingshot. Again only **3 dots** to aim.
+     Bounce off walls and springboards, get kicked by bumpers, pushed by fans, and go through portals.
+
+   - In without touching anything → **SWISH!** 🏀. Off a shelf, wall, spring, bumper or portal → **Trick shot!** ✨
+   - Every hit adds 1 to your **🔥 streak** and moves you to the next level (10 per style):
+
+     | # | 🏠 3D room | 🎯 Slingshot |
      |---|---|---|
-     | 1 | Warm-up | big bin, straight ahead |
-     | 2 | Over there | far away and to the side |
-     | 3 | The box | a box in the way: lob over it |
-     | 4 | Fan on | a fan blows the ball sideways |
-     | 5 | Rolling bin | the bin rides a skateboard left and right |
-     | 6 | Bookshelf | bin hidden behind books: roll it off the slanted shelf |
-     | 7 | Bouncy cushion | a springy cushion bounces the ball over a wall of boxes |
-     | 8 | Bank shot | bin behind a cupboard: bounce it off the back wall |
-     | 9 | Swinging sign | a sign swings in front of the bin + gusty fan |
-     | 10 | The boss | small bin sliding on a cabinet, a moving shelf and wind |
+     | 1 | Warm-up: big bin, straight ahead | First fling: bin on the floor |
+     | 2 | Over there: far and to the side | Up on the shelf: bin up high |
+     | 3 | The box: lob over a box | The wall: lob over a wall |
+     | 4 | Fan on: wind pushes sideways | Springboard: bin too high, bounce off the spring |
+     | 5 | Rolling bin: bin on a skateboard | Headwind: a fan pushes the ball back |
+     | 6 | Bookshelf: roll it off a slanted shelf | Bumpers: they kick the ball away |
+     | 7 | Bouncy cushion: bounce over a wall of boxes | Elevator: the bin goes up and down |
+     | 8 | Bank shot: off the back wall | Spinner: a bar spins over the bin |
+     | 9 | Swinging sign + gusty fan | Portals: the bin is boxed in, use the blue portal |
+     | 10 | The boss: everything at once | The boss: moving bin, spinner, bumper, gusts |
 
-     After level 10 the rooms come back faster, windier and with smaller bins.
+     After level 10 the levels come back faster, windier and with smaller bins.
      Each level was tuned with a solver that tried thousands of throws, so every one can be beaten.
 
-     ![The 10 levels](docs/levels.png)
+     | 🏠 3D room | 🎯 Slingshot |
+     |---|---|
+     | ![3D room levels](docs/room-levels.png) | ![Slingshot levels](docs/sling-levels.png) |
+
+     One photo per level is in [`docs/levels/`](docs/levels).
    - **Missed?** Watch videos to throw again: 1st retry = 1 video, 2nd = 1 video, last = 3 videos.
      Miss the last one (or give up) and your streak is gone.
      *(Videos are placeholders for now; Google rewarded ads come later, see `src/lib/ads.ts`.)*
@@ -80,25 +90,42 @@ npx expo run:android      # or: npx expo run:ios  (needs a Mac with Xcode)
 ## Project layout
 
 ```
-src/app/                 screens (Expo Router)
-  (tabs)/index.tsx       home: mascot, + button, list cards
-  (tabs)/settings.tsx    store reminders & pinned stores
-  (tabs)/profile.tsx     name, stats, roles
-  list/[id].tsx          one list
-  toss/[id].tsx          the crumple & throw game
-  (tabs)/trash.tsx       trash page; trash/[id].tsx one crumpled list
-src/game/physics.ts      3D ball physics + camera projection (pure, testable)
-src/game/levels.ts       the 10 rooms (+ harder remixes after level 10)
-src/game/scene.tsx       draws the room, boxes, shelves, fans and bin in 3D
-src/game/crumple.ts      paper mesh: crumple animation, creases, opened-ball look
-src/game/art.tsx         page texture, confetti (Skia)
-src/components/          Donut mascot, paper pieces, hand-drawn strike lines
-src/lib/handdrawn.ts     generators for wobbly pen lines / boxes / circles
-src/lib/sfx.ts           sounds + vibration (sounds made by scripts/make-sounds.py)
-src/lib/store.tsx        app state + all actions (saved to the phone)
-src/lib/storeReminders.ts  geofencing + "near a grocery store" logic
-src/lib/notifications.ts   deadline notifications
+src/app/                    screens (Expo Router)
+  (tabs)/index.tsx          home: mascot, + button, list cards
+  (tabs)/settings.tsx       store reminders, throw style, sounds
+  (tabs)/profile.tsx        name, stats, roles
+  (tabs)/trash.tsx          trash page; trash/[id].tsx one crumpled list
+  list/[id].tsx             one list
+  toss/[id].tsx             the throw: page → crumple → arena → result / retry videos
+
+src/game/                   the throw game
+  index.ts                  the two styles + which one to play
+  shared/                   used by both styles
+    arena.ts                how a style plugs into the toss screen (+ hit sounds)
+    art.tsx                 page texture, confetti
+    crumple.ts, MeshView    the paper mesh: crumple animation, opened-ball look
+    motion.ts               things that move back and forth
+    AdBreak.tsx             retry videos (placeholder)
+  room/                     🏠 3D room
+    levels.ts               the 10 rooms  ← edit levels here
+    physics.ts              3D ball physics + camera (pure, testable)
+    scene.tsx               draws walls, boxes, shelves, fans, bin, "bin ↓" marker
+    RoomArena.tsx           aiming + flight
+  sling/                    🎯 slingshot
+    levels.ts               the 10 levels  ← edit levels here
+    physics.ts              2D physics: walls, springs, bumpers, fans, portals
+    scene.tsx               draws them
+    SlingArena.tsx          aiming + flight
+
+src/components/             Donut mascot, paper pieces, hand-drawn strike lines
+src/lib/                    app state (store.tsx), storage, sounds, notifications, store reminders
+docs/                       level photos
 ```
+
+### Adding a level
+
+Open `src/game/room/levels.ts` or `src/game/sling/levels.ts` and add an entry to the list.
+Levels are plain data (positions, sizes, what moves). The level number comes from the streak.
 
 ## Roadmap
 

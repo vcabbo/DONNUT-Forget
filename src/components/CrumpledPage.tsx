@@ -2,10 +2,10 @@ import { Canvas, Group, SkImage, useFont, vec } from '@shopify/react-native-skia
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { View } from 'react-native';
-import { renderPage, TEX_SCALE } from '../game/art';
-import { makeMesh, openedFrame } from '../game/crumple';
-import { MeshView } from '../game/MeshView';
-import { BALL_R } from '../game/physics';
+import { renderPage, TEX_SCALE } from '../game/shared/art';
+import { makeMesh, openedFrame } from '../game/shared/crumple';
+import { MeshView } from '../game/shared/MeshView';
+import { BALL_R } from '../game/shared/ball';
 import { ShoppingList } from '../lib/types';
 
 const PW = 320;

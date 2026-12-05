@@ -13,10 +13,10 @@ import {
   vec,
 } from '@shopify/react-native-skia';
 import React from 'react';
-import { strikeStrokes } from '../lib/handdrawn';
-import { range, seeded } from '../lib/random';
-import { colors } from '../lib/theme';
-import { ShoppingList } from '../lib/types';
+import { strikeStrokes } from '../../lib/handdrawn';
+import { range, seeded } from '../../lib/random';
+import { colors } from '../../lib/theme';
+import { ShoppingList } from '../../lib/types';
 
 export const TEX_SCALE = 2;
 

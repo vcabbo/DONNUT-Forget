@@ -5,7 +5,7 @@
  *  9 a swinging sign + gusty fan · 10 everything at once
  * After level 10 the rooms come back faster and windier.
  */
-import type { Motion } from './physics';
+import type { Motion } from '../shared/motion';
 
 export interface Box {
   id: string;
@@ -45,6 +45,8 @@ export interface LevelDef {
   boxes: Box[];
   fans: Fan[];
   elevation: number; // throwing angle (degrees)
+  /** The bin is behind something: show a marker so you know where it is. */
+  binHidden?: boolean;
   decor: Decor[];
 }
 
@@ -82,6 +84,7 @@ export const LEVELS: LevelDef[] = [
   {
     n: 3,
     name: 'The box',
+    binHidden: true,
     room: room('#F5EAE0', '#DED2BA'),
     bin: { x: -15, z: 490, baseY: 0, r: 25, h: BIN_H },
     boxes: [{ id: 'box', kind: 'box', c: { x: -15, y: 42, z: 380 }, half: { x: 60, y: 42, z: 28 }, color: '#D9B27C', label: 'FRAGILE' }],
@@ -130,6 +133,7 @@ export const LEVELS: LevelDef[] = [
   {
     n: 6,
     name: 'Bookshelf',
+    binHidden: true,
     room: room('#F4EFE4', '#D9C7A6'),
     bin: { x: 95, z: 645, baseY: 0, r: 24, h: BIN_H },
     boxes: [
@@ -148,6 +152,7 @@ export const LEVELS: LevelDef[] = [
   {
     n: 7,
     name: 'Bouncy cushion',
+    binHidden: true,
     room: room('#FBEFEF', '#E0D0B5'),
     bin: { x: 0, z: 610, baseY: 0, r: 24, h: BIN_H },
     boxes: [
@@ -164,6 +169,7 @@ export const LEVELS: LevelDef[] = [
   {
     n: 8,
     name: 'Bank shot',
+    binHidden: true,
     room: room('#EDEFF5', '#D5C3A3', 560),
     bin: { x: -38, z: 530, baseY: 0, r: 22, h: BIN_H },
     boxes: [{ id: 'fridge', kind: 'cabinet', c: { x: -80, y: 72, z: 466 }, half: { x: 46, y: 72, z: 16 }, color: '#C9CED8' }],
