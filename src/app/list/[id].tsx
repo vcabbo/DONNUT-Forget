@@ -17,7 +17,7 @@ import { Donut } from '../../components/Donut';
 import { HandStrike } from '../../components/HandStrike';
 import { HandButton, RuledLines, TornEdge, Desk } from '../../components/Paper';
 import { buzz, play } from '../../lib/sfx';
-import { canEdit, myRole, useStore } from '../../lib/store';
+import { canEdit, MAX_ITEM, MAX_NAME, myRole, useStore } from '../../lib/store';
 import { colors, fonts, LINE } from '../../lib/theme';
 import { Item, ROLE_INFO } from '../../lib/types';
 
@@ -44,6 +44,8 @@ export default function ListScreen() {
   const [deadlineFor, setDeadlineFor] = useState<'list' | Item | null>(null);
   const [justToggled, setJustToggled] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<string | null>(null);
+  const nameText = useRef('');
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const tossTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -72,16 +74,25 @@ export default function ListScreen() {
       play('pen', 0.8);
       buzz.light();
     }
-    store.toggleItem(list.id, item.id);
-    const willBeAllDone = list.items.every((i) => (i.id === item.id ? !item.done : i.done));
+    const allDoneNow = store.toggleItem(list.id, item.id);
     if (tossTimer.current) clearTimeout(tossTimer.current);
-    if (willBeAllDone) tossTimer.current = setTimeout(() => router.push(`/toss/${list.id}`), 900);
+    // last one crossed out: off to the game (unless something changes in the next moment)
+    if (allDoneNow)
+      tossTimer.current = setTimeout(() => {
+        const l = store.getList(list.id);
+        if (l && l.items.length > 0 && l.items.every((i) => i.done)) router.push(`/toss/${list.id}`);
+      }, 900);
   };
 
   const add = () => {
+    if (tossTimer.current) clearTimeout(tossTimer.current); // adding something means the list isn't finished
     store.addItem(list.id, draft);
     setDraft('');
     inputRef.current?.focus();
+  };
+  const saveName = (text: string) => {
+    if (text.trim() && text.trim() !== list.name) store.updateList(list.id, { name: text });
+    setEditingName(false);
   };
 
   return (
@@ -125,15 +136,20 @@ export default function ListScreen() {
                         <TextInput
                           autoFocus
                           defaultValue={list.name}
-                          style={styles.title}
-                          onSubmitEditing={(e) => {
-                            store.updateList(list.id, { name: e.nativeEvent.text.trim() || list.name });
-                            setEditingName(false);
-                          }}
-                          onBlur={() => setEditingName(false)}
+                          maxLength={MAX_NAME}
+                          style={[styles.title, { outlineWidth: 0 }]}
+                          onChangeText={(t) => (nameText.current = t)}
+                          onSubmitEditing={() => saveName(nameText.current)}
+                          onBlur={() => saveName(nameText.current)}
                         />
                       ) : (
-                        <Pressable onPress={() => editable && setEditingName(true)}>
+                        <Pressable
+                          onPress={() => {
+                            if (!editable) return;
+                            nameText.current = list.name;
+                            setEditingName(true);
+                          }}
+                        >
                           <Text style={styles.title} numberOfLines={1}>
                             {list.name}
                           </Text>
@@ -167,6 +183,15 @@ export default function ListScreen() {
                       animate={justToggled === item.id && item.done}
                       editable={editable}
                       menuOpen={menuFor === item.id}
+                      editing={editingItem === item.id}
+                      onEdit={() => {
+                        setMenuFor(null);
+                        setEditingItem(item.id);
+                      }}
+                      onRename={(text) => {
+                        store.renameItem(list.id, item.id, text);
+                        setEditingItem(null);
+                      }}
                       onToggle={() => toggle(item)}
                       onLongPress={() => editable && setMenuFor(menuFor === item.id ? null : item.id)}
                       onDeadline={() => {
@@ -180,10 +205,11 @@ export default function ListScreen() {
                     />
                   ))}
 
-                  {editable && !allDone && (
+                  {editable && (
                     <View style={styles.row}>
                       <TextInput
                         ref={inputRef}
+                        maxLength={MAX_ITEM}
                         value={draft}
                         onChangeText={setDraft}
                         placeholder="+ write something…"
@@ -235,6 +261,9 @@ function ItemLine({
   animate,
   editable,
   menuOpen,
+  editing,
+  onEdit,
+  onRename,
   onToggle,
   onLongPress,
   onDeadline,
@@ -244,6 +273,9 @@ function ItemLine({
   animate: boolean;
   editable: boolean;
   menuOpen: boolean;
+  editing: boolean;
+  onEdit: () => void;
+  onRename: (text: string) => void;
   onToggle: () => void;
   onLongPress: () => void;
   onDeadline: () => void;
@@ -251,6 +283,22 @@ function ItemLine({
 }) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const overdue = item.deadline !== undefined && !item.done && item.deadline < Date.now();
+  if (editing) {
+    let text = item.text;
+    return (
+      <View style={styles.row}>
+        <TextInput
+          autoFocus
+          defaultValue={item.text}
+          maxLength={MAX_ITEM}
+          onChangeText={(t) => (text = t)}
+          onSubmitEditing={() => onRename(text)}
+          onBlur={() => onRename(text)}
+          style={[styles.itemText, styles.input]}
+        />
+      </View>
+    );
+  }
   return (
     <Pressable onPress={onToggle} onLongPress={onLongPress} delayLongPress={350} disabled={!editable} style={styles.row}>
       <View style={{ flexShrink: 1 }}>
@@ -267,6 +315,9 @@ function ItemLine({
       <View style={{ flex: 1 }} />
       {menuOpen ? (
         <View style={styles.menu}>
+          <Pressable onPress={onEdit} hitSlop={6}>
+            <Text style={styles.menuText}>✎ edit</Text>
+          </Pressable>
           <Pressable onPress={onDeadline} hitSlop={6}>
             <Text style={styles.menuText}>⏰ deadline</Text>
           </Pressable>

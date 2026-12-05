@@ -11,7 +11,7 @@ export function initialState(): AppState {
     profile: { id: uid(), name: 'Me' },
     lists: [],
     trash: [],
-    game: { streak: 0, best: 0, throws: 0, hits: 0, swishes: 0 },
+    game: { streak: 0, best: 0, throws: 0, hits: 0, swishes: 0, rounds: 0 },
     settings: {
       sound: true,
       storeReminders: false,

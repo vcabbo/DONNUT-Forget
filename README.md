@@ -46,6 +46,11 @@ Everything is saved on your phone, so it opens and works even without internet.
    - **Missed?** Watch videos to throw again: 1st retry = 1 video, 2nd = 1 video, last = 3 videos.
      Miss the last one (or give up) and your streak is gone.
      *(Videos are placeholders for now; Google rewarded ads come later, see `src/lib/ads.ts`.)*
+   - **Fair play:** every ball you throw and every retry you pay for is saved on the list at once,
+     and a hit or a lost streak is saved the moment it happens. Closing the game, going back or
+     reopening it never gives a free retry, and a throw keeps its arena even if you change the style.
+     Only finished lists (everything crossed out) can be thrown, and only by people who can edit them.
+   - The physics runs in fixed steps (1/120 s), so the same throw lands the same on every phone.
 4. Thrown lists go to the **Trash** page, still crumpled, like a paper ball you opened again.
    From there you can **use a list again** or burn it for good.
 
@@ -65,7 +70,7 @@ Everything is saved on your phone, so it opens and works even without internet.
 
 | Home | List | Game | Trash | Settings | Profile |
 |---|---|---|---|---|---|
-| The desk with your list pages, streak and + | Legal-pad page, tap to cross out, hold for deadline/erase | Crumple & throw | Old lists, crumpled | Store reminders, sounds | Name, streak, best, swishes |
+| The desk with your list pages, streak and + | Legal-pad page, tap to cross out, hold to edit/set a deadline/erase | Crumple & throw | Old lists, crumpled | Store reminders, sounds | Name, streak, best, swishes |
 
 Bottom bar: ⚙️ Settings · 🏠 Home · 🗑 Trash · 👤 Profile.
 
@@ -126,6 +131,7 @@ docs/                       level photos
 
 Open `src/game/room/levels.ts` or `src/game/sling/levels.ts` and add an entry to the list.
 Levels are plain data (positions, sizes, what moves). The level number comes from the streak.
+Before adding one, make sure it can be won from several moments and isn't easier or harder than its neighbours.
 
 ## Roadmap
 

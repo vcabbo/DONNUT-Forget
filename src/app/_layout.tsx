@@ -23,6 +23,12 @@ function SettingsSync() {
   return null;
 }
 
+/** Screens wait for the saved lists, so nothing shows (or acts on) an empty app for a moment. */
+function WhenLoaded({ children }: { children: React.ReactNode }) {
+  const { loaded } = useStore();
+  return loaded ? <>{children}</> : null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Caveat_400Regular, Caveat_700Bold, PatrickHand_400Regular });
   const [skia, setSkia] = useState(false);
@@ -36,12 +42,14 @@ export default function RootLayout() {
       <StoreProvider>
         <SettingsSync />
         <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="list/[id]" />
-          <Stack.Screen name="toss/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
-          <Stack.Screen name="trash/[id]" options={{ presentation: 'modal' }} />
-        </Stack>
+        <WhenLoaded>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="list/[id]" />
+            <Stack.Screen name="toss/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
+            <Stack.Screen name="trash/[id]" options={{ presentation: 'modal' }} />
+          </Stack>
+        </WhenLoaded>
       </StoreProvider>
     </SafeAreaProvider>
   );

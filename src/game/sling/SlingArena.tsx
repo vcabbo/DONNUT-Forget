@@ -19,10 +19,20 @@ import { BumperView, fit, FanView, Ground, makeBinPaths, PortalView, useBinTrans
 const BALL_SCALE = BALL / (BALL_R * 1.05); // in world units
 const PULL_SHOW = 0.35; // how far the ball follows your finger
 
+const PHYS_DT = 1 / 120;
+
 function describe(streak: number, W: number, H: number) {
   const level = slingLevelFor(streak);
   const { k, ox, oy } = fit(W, H);
-  return { n: level.n, name: level.name, start: { x: ox + level.sling.x * k, y: oy + level.sling.y * k, scale: BALL_SCALE * k } };
+  return {
+    n: level.n,
+    name: level.name,
+    start: {
+      x: ox + level.sling.x * k,
+      y: oy + level.sling.y * k,
+      scale: BALL_SCALE * k,
+    },
+  };
 }
 
 function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLaunch, onResult }: ArenaProps) {
@@ -43,7 +53,10 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
 
   useDerivedValue(() => {
     const o = offset(bin.move, clock.value);
-    binTop.value = { x: ox + (bin.x + o.x) * k, y: oy + (bin.floorY - bin.h + o.y) * k };
+    binTop.value = {
+      x: ox + (bin.x + o.x) * k,
+      y: oy + (bin.floorY - bin.h + o.y) * k,
+    };
   });
 
   // back to the slingshot (after a retry)
@@ -63,8 +76,9 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
 
   // clock + flight
   const clockRef = useRef(0);
-  const cb = useRef({ onResult });
-  cb.current = { onResult };
+  const acc = useRef(0);
+  const cb = useRef({ onResult, onLaunch });
+  cb.current = { onResult, onLaunch };
   useEffect(() => {
     let raf = 0;
     let last = 0;
@@ -75,7 +89,14 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
       clock.value = clockRef.current;
       const s = sim.current;
       if (s && !s.result) {
-        step(s, dt, level, (e) => hitFeedback(e, e === 'in' && !s.rimTouched && !s.binTouched && !s.floorTouched && s.thingsTouched === 0));
+        // fixed physics steps: the same throw lands the same on every phone, whatever its frame rate
+        acc.current += dt;
+        while (acc.current >= PHYS_DT && !s.result) {
+          acc.current -= PHYS_DT;
+          step(s, PHYS_DT, level, (e) =>
+            hitFeedback(e, e === 'in' && !s.rimTouched && !s.binTouched && !s.floorTouched && s.thingsTouched === 0),
+          );
+        }
         bx.value = s.x;
         by.value = s.y;
         ang.value = s.angle;
@@ -116,10 +137,11 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
             by.value = withTiming(home.y, { duration: 150 });
             return;
           }
+          acc.current = 0;
           sim.current = launch(level, pullToVelocity(p.x, p.y), clockRef.current);
           play('whoosh', 0.7);
           buzz.light();
-          onLaunch();
+          cb.current.onLaunch();
         },
       }),
     [], // eslint-disable-line react-hooks/exhaustive-deps
@@ -173,4 +195,9 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
   );
 }
 
-export const SlingArena: Arena = { id: 'sling', label: '🎯 Slingshot', describe, View: SlingView };
+export const SlingArena: Arena = {
+  id: 'sling',
+  label: '🎯 Slingshot',
+  describe,
+  View: SlingView,
+};

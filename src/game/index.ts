@@ -18,9 +18,9 @@ export const THROW_STYLES: { id: ThrowStyle; label: string; hint: string }[] = [
   { id: 'sling', label: '🎯 Slingshot', hint: 'side view: springs, bumpers, portals…' },
 ];
 
-/** Which arena this throw uses. "Mix" takes turns, one throw each. */
-export function pickArena(style: ThrowStyle, throws: number): Arena {
+/** Which arena a new throw uses. "Mix" takes turns, one list each. */
+export function pickArena(style: ThrowStyle, rounds: number): Arena {
   if (style === 'room') return RoomArena;
   if (style === 'sling') return SlingArena;
-  return throws % 2 === 0 ? RoomArena : SlingArena;
+  return rounds % 2 === 0 ? RoomArena : SlingArena;
 }

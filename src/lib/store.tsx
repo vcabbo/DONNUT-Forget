@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { cancel, scheduleAt } from './notifications';
 import { initialState, loadState, saveState, uid } from './storage';
-import { AppState, Item, Role, Settings, ShoppingList, Store } from './types';
+import { AppState, Item, Role, Settings, ShoppingList, Store, TossProgress } from './types';
 import { listColors } from './theme';
 
 type Ctx = ReturnType<typeof useProvideStore>;
@@ -11,26 +11,61 @@ export function myRole(list: ShoppingList, userId: string): Role {
   return list.members.find((m) => m.id === userId)?.role ?? 'viewer';
 }
 export const canEdit = (role: Role) => role === 'owner' || role === 'editor';
+export const MAX_NAME = 40;
+export const MAX_ITEM = 80;
 
 function useProvideStore() {
   const [state, setState] = useState<AppState>(initialState);
   const [loaded, setLoaded] = useState(false);
   const ref = useRef(state);
+  const loadedRef = useRef(false);
+  const early = useRef<((s: AppState) => AppState)[]>([]);
+
+  // Saves run one at a time and always write the newest state (never an older one last).
+  const saving = useRef<{ busy: boolean; next: AppState | null }>({ busy: false, next: null });
+  const persist = useCallback((s: AppState) => {
+    const q = saving.current;
+    q.next = s;
+    if (q.busy) return;
+    q.busy = true;
+    (async () => {
+      while (q.next) {
+        const snapshot = q.next;
+        q.next = null;
+        await saveState(snapshot).catch(() => {});
+      }
+      q.busy = false;
+    })();
+  }, []);
 
   useEffect(() => {
     loadState().then((s) => {
-      ref.current = s;
-      setState(s);
+      // changes made before the saved data was read are applied on top of it (not lost, not overwriting it)
+      const queued = early.current;
+      early.current = [];
+      const next = queued.reduce((acc, fn) => fn(acc), s);
+      ref.current = next;
+      loadedRef.current = true;
+      setState(next);
       setLoaded(true);
+      if (queued.length) persist(next);
     });
-  }, []);
+  }, [persist]);
 
-  const mutate = useCallback((fn: (s: AppState) => AppState) => {
-    const next = fn(ref.current);
-    ref.current = next;
-    setState(next);
-    saveState(next);
-  }, []);
+  const mutate = useCallback(
+    (fn: (s: AppState) => AppState) => {
+      if (!loadedRef.current) {
+        early.current.push(fn);
+        return;
+      }
+      const next = fn(ref.current);
+      if (next === ref.current) return;
+      ref.current = next;
+      setState(next);
+      persist(next);
+    },
+    [persist],
+  );
 
   const touchList = (s: AppState, listId: string, fn: (l: ShoppingList) => ShoppingList): AppState => ({
     ...s,
@@ -56,7 +91,7 @@ function useProvideStore() {
         const { profile, lists } = ref.current;
         const list: ShoppingList = {
           id: uid(),
-          name: name.trim() || 'New list',
+          name: name.trim().slice(0, MAX_NAME) || 'New list',
           color: color ?? listColors[lists.length % listColors.length],
           isGrocery,
           members: [{ id: profile.id, name: profile.name, role: 'owner' }],
@@ -70,7 +105,9 @@ function useProvideStore() {
       },
 
       updateList(listId: string, patch: Partial<Pick<ShoppingList, 'name' | 'color' | 'isGrocery'>>) {
-        mutate((s) => touchList(s, listId, (l) => ({ ...l, ...patch })));
+        const p = { ...patch };
+        if (p.name !== undefined) p.name = p.name.trim().slice(0, MAX_NAME) || getList(listId)?.name || 'New list';
+        mutate((s) => touchList(s, listId, (l) => ({ ...l, ...p })));
       },
 
       deleteList(listId: string) {
@@ -84,15 +121,19 @@ function useProvideStore() {
       async setListDeadline(listId: string, deadline?: number) {
         const list = getList(listId);
         if (!list) return;
+        // the deadline shows right away; the reminder is set up after
+        mutate((s) => touchList(s, listId, (l) => ({ ...l, deadline, notificationId: undefined })));
         await cancel(list.notificationId);
         const notificationId = deadline
           ? await scheduleAt(deadline, `🍩 ${list.name} is due!`, 'Donut forget to finish this list.')
           : undefined;
-        mutate((s) => touchList(s, listId, (l) => ({ ...l, deadline, notificationId })));
+        if (!notificationId) return;
+        if (getList(listId)?.deadline !== deadline) return void cancel(notificationId); // changed again meanwhile
+        mutate((s) => ({ ...s, lists: s.lists.map((l) => (l.id === listId ? { ...l, notificationId } : l)) }));
       },
 
       addItem(listId: string, text: string) {
-        const t = text.trim();
+        const t = text.trim().slice(0, MAX_ITEM);
         if (!t) return;
         const now = Date.now();
         const item: Item = { id: uid(), text: t, done: false, createdAt: now, updatedAt: now, updatedBy: ref.current.profile.id };
@@ -100,22 +141,31 @@ function useProvideStore() {
       },
 
       renameItem(listId: string, itemId: string, text: string) {
-        if (!text.trim()) return;
-        mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, text: text.trim() })));
+        const t = text.trim().slice(0, MAX_ITEM);
+        if (!t) return;
+        mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, text: t })));
       },
 
-      async toggleItem(listId: string, itemId: string) {
-        const item = getList(listId)?.items.find((i) => i.id === itemId);
-        if (!item) return;
+      /** Cross out / un-cross an item. Returns true when every item of the list is now crossed out. */
+      toggleItem(listId: string, itemId: string): boolean {
+        const list = getList(listId);
+        const item = list?.items.find((i) => i.id === itemId);
+        if (!list || !item) return false;
         const done = !item.done;
-        let notificationId = item.notificationId;
-        if (done) {
-          await cancel(notificationId);
-          notificationId = undefined;
-        } else if (item.deadline) {
-          notificationId = await scheduleAt(item.deadline, `🍩 Donut forget: ${item.text}`, getList(listId)!.name);
-        }
-        mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, done, notificationId })));
+        // update right away, from the latest state, so fast double taps work
+        mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, done, notificationId: undefined })));
+        const old = item.notificationId;
+        (async () => {
+          await cancel(old);
+          if (done || !item.deadline || item.deadline < Date.now()) return;
+          const notificationId = await scheduleAt(item.deadline, `🍩 Donut forget: ${item.text}`, list.name);
+          const now = getList(listId)?.items.find((i) => i.id === itemId);
+          if (!notificationId) return;
+          if (!now || now.done) return void cancel(notificationId); // crossed out again meanwhile
+          mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, notificationId })));
+        })();
+        const after = getList(listId);
+        return !!after && after.items.length > 0 && after.items.every((i) => i.done);
       },
 
       deleteItem(listId: string, itemId: string) {
@@ -133,10 +183,14 @@ function useProvideStore() {
         const list = getList(listId);
         const item = list?.items.find((i) => i.id === itemId);
         if (!list || !item) return;
+        mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, deadline, notificationId: undefined })));
         await cancel(item.notificationId);
         const notificationId =
           deadline && !item.done ? await scheduleAt(deadline, `🍩 Donut forget: ${item.text}`, list.name) : undefined;
-        mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, deadline, notificationId })));
+        if (!notificationId) return;
+        const now = getList(listId)?.items.find((i) => i.id === itemId);
+        if (!now || now.done || now.deadline !== deadline) return void cancel(notificationId);
+        mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, notificationId })));
       },
 
       setProfileName(name: string) {
@@ -169,7 +223,12 @@ function useProvideStore() {
         }));
       },
 
-      /** Throw result for a finished list. hit → into the bin; final miss → streak lost. */
+      /** Save how far a throw got (balls thrown, retries paid), so leaving can't reset it. */
+      saveToss(listId: string, toss: TossProgress) {
+        mutate((s) => ({ ...s, lists: s.lists.map((l) => (l.id === listId ? { ...l, toss } : l)) }));
+      },
+
+      /** Throw result for a finished list. hit → into the bin; final miss → streak lost. Only counts once. */
       finishThrow(listId: string, result: { hit: boolean; swish: boolean; tries: number }) {
         const list = getList(listId);
         if (!list) return;
@@ -180,13 +239,14 @@ function useProvideStore() {
           return {
             ...s,
             lists: s.lists.filter((l) => l.id !== listId),
-            trash: [{ list, trashedAt: Date.now(), ...result }, ...s.trash],
+            trash: [{ list: { ...list, toss: undefined }, trashedAt: Date.now(), ...result }, ...s.trash.filter((t) => t.list.id !== listId)],
             game: {
               streak,
               best: Math.max(s.game.best, streak),
               throws: s.game.throws + result.tries,
               hits: s.game.hits + (result.hit ? 1 : 0),
               swishes: s.game.swishes + (result.swish ? 1 : 0),
+              rounds: (s.game.rounds ?? 0) + 1,
             },
           };
         });
@@ -201,12 +261,17 @@ function useProvideStore() {
           ...t.list,
           deadline: undefined,
           notificationId: undefined,
+          toss: undefined,
           createdAt: now,
           updatedAt: now,
           version: t.list.version + 1,
           items: t.list.items.map((i) => ({ ...i, done: false, deadline: undefined, notificationId: undefined })),
         };
-        mutate((s) => ({ ...s, trash: s.trash.filter((x) => x.list.id !== listId), lists: [list, ...s.lists] }));
+        mutate((s) => ({
+          ...s,
+          trash: s.trash.filter((x) => x.list.id !== listId),
+          lists: [list, ...s.lists.filter((l) => l.id !== listId)],
+        }));
       },
 
       deleteFromTrash(listId: string) {
@@ -227,7 +292,7 @@ function useProvideStore() {
     [mutate],
   );
 
-  return { state, loaded, ...actions };
+  return { state, loaded, getList, ...actions };
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {

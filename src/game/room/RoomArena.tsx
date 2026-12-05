@@ -42,11 +42,17 @@ import {
   RoomView,
 } from './scene';
 
+const PHYS_DT = 1 / 120;
+
 function describe(streak: number, W: number, H: number) {
   const level = levelFor(streak);
   const cam = makeCam(W, H);
   const s = project(cam, START.x, START.y, START.z);
-  return { n: level.n, name: level.name, start: { x: s.x, y: s.y, scale: ballScale(BALL_CM * s.s) } };
+  return {
+    n: level.n,
+    name: level.name,
+    start: { x: s.x, y: s.y, scale: ballScale(BALL_CM * s.s) },
+  };
 }
 
 function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop, onLaunch, onResult }: ArenaProps) {
@@ -95,8 +101,9 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
   // the clock moves things around and runs the flight
   const sim = useRef<Sim | null>(null);
   const clockRef = useRef(0);
-  const cb = useRef({ onResult });
-  cb.current = { onResult };
+  const acc = useRef(0);
+  const cb = useRef({ onResult, onLaunch });
+  cb.current = { onResult, onLaunch };
   useEffect(() => {
     let raf = 0;
     let last = 0;
@@ -107,7 +114,14 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
       clock.value = clockRef.current;
       const s = sim.current;
       if (s && !s.result) {
-        step(s, dt, level, (e) => hitFeedback(e, e === 'in' && !s.rimTouched && !s.binTouched && !s.floorTouched && s.thingsTouched === 0));
+        // fixed physics steps: the same throw lands the same on every phone, whatever its frame rate
+        acc.current += dt;
+        while (acc.current >= PHYS_DT && !s.result) {
+          acc.current -= PHYS_DT;
+          step(s, PHYS_DT, level, (e) =>
+            hitFeedback(e, e === 'in' && !s.rimTouched && !s.binTouched && !s.floorTouched && s.thingsTouched === 0),
+          );
+        }
         const T = s.t0 + s.t;
         const q = project(cam, s.p.x, s.p.y, s.p.z);
         bx.value = q.x;
@@ -121,7 +135,12 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
         const c = project(cam, s.p.x, g, s.p.z);
         const w = BALL_CM * 2.2 * c.s;
         const hgt = Math.max(0.2, ((CAM_Y - g) / s.p.z) * 0.9);
-        shadow.value = { x: c.x - w / 2, y: c.y - (w * hgt) / 2, width: w, height: w * hgt };
+        shadow.value = {
+          x: c.x - w / 2,
+          y: c.y - (w * hgt) / 2,
+          width: w,
+          height: w * hgt,
+        };
         shadowOpacity.value = 0.28 * (1 - Math.min(0.85, (s.p.y - g - BALL_CM) / 220));
         if (s.result) cb.current.onResult(s.result === 'miss' ? 'miss' : isSwish(s) ? 'swish' : isTrickShot(s) ? 'trick' : 'in');
       }
@@ -151,7 +170,11 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
             const v = pullToVelocity(dx, dy, level.elevation);
             aimPts.value = aimDots(level, v, clockRef.current).map((p) => {
               const q = project(cam, p.x, p.y, p.z);
-              return { x: q.x, y: q.y, r: Math.max(2.4, Math.min(6, q.s * 1.3)) };
+              return {
+                x: q.x,
+                y: q.y,
+                r: Math.max(2.4, Math.min(6, q.s * 1.3)),
+              };
             });
           } else aimPts.value = [];
         },
@@ -165,10 +188,11 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
             by.value = withTiming(start.y, { duration: 150 });
             return;
           }
+          acc.current = 0;
           sim.current = launch(pullToVelocity(dx, dy, level.elevation), clockRef.current);
           play('whoosh', 0.7);
           buzz.light();
-          onLaunch();
+          cb.current.onLaunch();
         },
       }),
     [], // eslint-disable-line react-hooks/exhaustive-deps
@@ -180,7 +204,16 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
     for (let i = 0; i < pts.length; i++) p.addCircle(pts[i].x, pts[i].y, pts[i].r);
     return p.build();
   });
-  const slotProps = { slot, bx, by, bs, ang, shadow, shadowOpacity, visible: active };
+  const slotProps = {
+    slot,
+    bx,
+    by,
+    bs,
+    ang,
+    shadow,
+    shadowOpacity,
+    visible: active,
+  };
   const binLayer = layers.find((L) => L.kind === 'binFront');
 
   return (
@@ -247,7 +280,9 @@ function BallSlot({
   children: React.ReactNode;
 }) {
   const transform = useDerivedValue(() =>
-    visible && slot.value === k ? [{ translateX: bx.value }, { translateY: by.value }, { scale: bs.value }, { rotate: ang.value }] : [{ scale: 0 }],
+    visible && slot.value === k
+      ? [{ translateX: bx.value }, { translateY: by.value }, { scale: bs.value }, { rotate: ang.value }]
+      : [{ scale: 0 }],
   );
   const op = useDerivedValue(() => (visible && slot.value === k ? shadowOpacity.value : 0));
   return (
@@ -258,4 +293,9 @@ function BallSlot({
   );
 }
 
-export const RoomArena: Arena = { id: 'room', label: '🏠 Room', describe, View: RoomView3D };
+export const RoomArena: Arena = {
+  id: 'room',
+  label: '🏠 Room',
+  describe,
+  View: RoomView3D,
+};

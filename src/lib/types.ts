@@ -41,6 +41,14 @@ export interface ShoppingList {
   createdAt: number;
   updatedAt: number;
   version: number; // bumped on every change (for future sync)
+  /** A throw in progress, saved so leaving the game can't reset your tries. */
+  toss?: TossProgress;
+}
+
+export interface TossProgress {
+  arena: 'room' | 'sling';
+  launched: number; // balls thrown at this list so far (all missed, or the last one is flying)
+  paidFor: number; // retries already paid for with videos
 }
 
 export interface Store {
@@ -81,6 +89,7 @@ export interface GameStats {
   throws: number;
   hits: number;
   swishes: number;
+  rounds: number; // lists thrown (hit or not): "mix" takes turns with this
 }
 
 export interface AppState {

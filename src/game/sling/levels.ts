@@ -83,8 +83,8 @@ export const SLING_LEVELS: SlingLevel[] = [
     name: 'Springboard',
     tint: '#FDF1F5',
     // the bin is too high to reach: bounce off the springboard
-    bin: { x: 352, floorY: 340, ...BIN, topW: 84, botW: 64 },
-    walls: [shelf(306, 400, 344), { a: { x: 200, y: F - 8 }, b: { x: 280, y: F - 8 }, bounce: 1.4 }],
+    bin: { x: 352, floorY: 400, ...BIN, topW: 84, botW: 64 },
+    walls: [shelf(304, 400, 404), { a: { x: 160, y: F - 8 }, b: { x: 300, y: F - 8 }, bounce: 1.5 }],
   }),
   level({
     n: 5,
