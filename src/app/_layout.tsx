@@ -1,4 +1,3 @@
-import '../lib/storeReminders'; // registers the background store task at startup
 import { Caveat_400Regular, Caveat_700Bold } from '@expo-google-fonts/caveat';
 import { PatrickHand_400Regular } from '@expo-google-fonts/patrick-hand';
 import { useFonts } from 'expo-font';
@@ -9,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setMuted } from '../lib/sfx';
 import { skiaReady } from '../lib/skiaReady';
 import { StoreProvider, useStore } from '../lib/store';
-import { syncGeofences } from '../lib/storeReminders';
+import { syncGeofences } from '../lib/storeReminders'; // importing it also registers the background store task at startup
 import { colors } from '../lib/theme';
 
 /** Keeps the store geofences and sound setting in step with the settings. */

@@ -1,6 +1,6 @@
 /**
  * Every throw style ("arena") plugs into the toss screen the same way.
- * The toss screen does the page, the crumple, the videos and the result cards;
+ * The toss screen does the page, the crumple, the retry breaks and the result cards;
  * an arena draws its world, lets you aim and runs the flight.
  */
 import type { SkFont } from '@shopify/react-native-skia';

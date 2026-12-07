@@ -14,6 +14,22 @@ export const canEdit = (role: Role) => role === 'owner' || role === 'editor';
 export const MAX_NAME = 40;
 export const MAX_ITEM = 80;
 
+/** Change one list (bumps its version). */
+const touchList = (s: AppState, listId: string, fn: (l: ShoppingList) => ShoppingList): AppState => ({
+  ...s,
+  lists: s.lists.map((l) =>
+    l.id === listId ? { ...fn(l), updatedAt: Date.now(), version: l.version + 1 } : l,
+  ),
+});
+
+const touchItem = (s: AppState, listId: string, itemId: string, fn: (i: Item) => Item) =>
+  touchList(s, listId, (l) => ({
+    ...l,
+    items: l.items.map((i) =>
+      i.id === itemId ? { ...fn(i), updatedAt: Date.now(), updatedBy: s.profile.id } : i,
+    ),
+  }));
+
 function useProvideStore() {
   const [state, setState] = useState<AppState>(initialState);
   const [loaded, setLoaded] = useState(false);
@@ -66,21 +82,6 @@ function useProvideStore() {
     },
     [persist],
   );
-
-  const touchList = (s: AppState, listId: string, fn: (l: ShoppingList) => ShoppingList): AppState => ({
-    ...s,
-    lists: s.lists.map((l) =>
-      l.id === listId ? { ...fn(l), updatedAt: Date.now(), version: l.version + 1 } : l,
-    ),
-  });
-
-  const touchItem = (s: AppState, listId: string, itemId: string, fn: (i: Item) => Item) =>
-    touchList(s, listId, (l) => ({
-      ...l,
-      items: l.items.map((i) =>
-        i.id === itemId ? { ...fn(i), updatedAt: Date.now(), updatedBy: s.profile.id } : i,
-      ),
-    }));
 
   const getList = (id: string) => ref.current.lists.find((l) => l.id === id);
 

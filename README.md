@@ -43,9 +43,9 @@ Everything is saved on your phone, so it opens and works even without internet.
      | ![3D room levels](docs/room-levels.png) | ![Slingshot levels](docs/sling-levels.png) |
 
      One photo per level is in [`docs/levels/`](docs/levels).
-   - **Missed?** Watch videos to throw again: 1st retry = 1 video, 2nd = 1 video, last = 3 videos.
+   - **Missed?** Take a short break to throw again: 1st retry = 5 s, 2nd = 5 s, last = 15 s.
      Miss the last one (or give up) and your streak is gone.
-     *(Videos are placeholders for now; Google rewarded ads come later, see `src/lib/ads.ts`.)*
+     *(No ads in version 1. Rewarded ads could replace the breaks later, see `src/lib/ads.ts`.)*
    - **Fair play:** every ball you throw and every retry you pay for is saved on the list at once,
      and a hit or a lost streak is saved the moment it happens. Closing the game, going back or
      reopening it never gives a free retry, and a throw keeps its arena even if you change the style.
@@ -101,7 +101,7 @@ src/app/                    screens (Expo Router)
   (tabs)/profile.tsx        name, stats, roles
   (tabs)/trash.tsx          trash page; trash/[id].tsx one crumpled list
   list/[id].tsx             one list
-  toss/[id].tsx             the throw: page → crumple → arena → result / retry videos
+  toss/[id].tsx             the throw: page → crumple → arena → result / retry break
 
 src/game/                   the throw game
   index.ts                  the two styles + which one to play
@@ -110,7 +110,7 @@ src/game/                   the throw game
     art.tsx                 page texture, confetti
     crumple.ts, MeshView    the paper mesh: crumple animation, opened-ball look
     motion.ts               things that move back and forth
-    AdBreak.tsx             retry videos (placeholder)
+    AdBreak.tsx             retry break (catch your breath)
   room/                     🏠 3D room
     levels.ts               the 10 rooms  ← edit levels here
     physics.ts              3D ball physics + camera (pure, testable)
@@ -125,6 +125,9 @@ src/game/                   the throw game
 src/components/             Donut mascot, paper pieces, hand-drawn strike lines
 src/lib/                    app state (store.tsx), storage, sounds, notifications, store reminders
 docs/                       level photos
+docs/publish/               🚀 how to publish on the App Store & Google Play (guide, store texts, privacy, screenshots)
+plugins/                    small Expo config plugin (removes unused iOS background modes)
+eas.json                    cloud build profiles (preview APK, store builds)
 ```
 
 ### Adding a level
@@ -132,6 +135,17 @@ docs/                       level photos
 Open `src/game/room/levels.ts` or `src/game/sling/levels.ts` and add an entry to the list.
 Levels are plain data (positions, sizes, what moves). The level number comes from the streak.
 Before adding one, make sure it can be won from several moments and isn't easier or harder than its neighbours.
+
+## 🚀 Publish on the App Store & Google Play
+
+Everything is ready in [`docs/publish/`](docs/publish): start with the [step-by-step guide](docs/publish/GUIDE.md).
+
+Checks before every release:
+
+```bash
+npm run typecheck
+npm run lint
+```
 
 ## Roadmap
 

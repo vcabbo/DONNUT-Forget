@@ -2,7 +2,7 @@
  * The throw game. Two styles ("arenas"), 10 levels each:
  *   room/   🏠 a 3D room you throw into
  *   sling/  🎯 a 2D slingshot with walls, springs, bumpers, fans, portals…
- *   shared/ the paper ball, crumple, confetti, videos, sounds
+ *   shared/ the paper ball, crumple, confetti, retry breaks, sounds
  */
 import { RoomArena } from './room/RoomArena';
 import type { Arena } from './shared/arena';

@@ -1,8 +1,8 @@
 /**
  * The best part: the finished list crumples into a paper ball and you throw it in the bin.
- * This screen does the page, the crumple, the result and the retry videos.
+ * This screen does the page, the crumple, the result and the retry breaks.
  * The throwing itself happens in an "arena": 🏠 3D room or 🎯 slingshot (see src/game).
- * Phases: loading → page → crumple → ready → aim → flying → hit | miss → (videos → aim) | lost
+ * Phases: loading → page → crumple → ready → aim → flying → hit | miss → (break → aim) | lost
  *
  * Fair play: every ball thrown and every retry paid is saved on the list right away,
  * and a hit or a lost streak is saved the moment it happens. So closing the game,
@@ -22,7 +22,7 @@ import { CONFETTI_COLORS, confettiPaths, makeConfetti, renderPage, TEX_SCALE } f
 import { BALL_R } from '../../game/shared/ball';
 import { crumpleFrame, makeMesh } from '../../game/shared/crumple';
 import { MeshView } from '../../game/shared/MeshView';
-import { retryCost } from '../../lib/ads';
+import { retryCost, retrySeconds } from '../../lib/ads';
 import { buzz, play } from '../../lib/sfx';
 import { canEdit, myRole, useStore } from '../../lib/store';
 import { colors, fonts } from '../../lib/theme';
@@ -193,7 +193,7 @@ function Game({ list }: { list: ShoppingList }) {
     if (phase !== 'hit') return;
     const t = setTimeout(done, 4200);
     return () => clearTimeout(t);
-  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   // ---- drawing
   const frame = useDerivedValue(() => crumpleFrame(mesh, crumple.value), [mesh]);
@@ -285,10 +285,11 @@ function Game({ list }: { list: ShoppingList }) {
               <>
                 <Text style={styles.sub}>
                   {streak > 0 ? `Keep your 🔥 ${streak} streak:` : 'Want another go?'}
-                  {'\n'}watch {cost} video{cost > 1 ? 's' : ''} to throw again
+                  {'\n'}
+                  {streak > 0 ? 'take' : 'Take'} a {retrySeconds(cost)}-second break to throw again
                 </Text>
                 <Text style={styles.small}>{misses < 3 ? `${3 - misses} more chance${3 - misses > 1 ? 's' : ''} after this` : 'last chance!'}</Text>
-                <HandButton label={`📺 Watch ${cost} & retry`} big onPress={() => go('ads')} style={{ marginTop: 8 }} />
+                <HandButton label={`⏳ Wait ${retrySeconds(cost)}s & retry`} big onPress={() => go('ads')} style={{ marginTop: 8 }} />
                 <HandButton label="Give up" onPress={giveUp} color={colors.inkSoft} />
               </>
             ) : (

@@ -162,15 +162,6 @@ export default function ListScreen() {
                         <Text style={styles.pencil}>
                           · {list.members.map((m) => `${m.name} (${ROLE_INFO[m.role].label.toLowerCase()})`).join(', ')}
                         </Text>
-                        {role === 'owner' && (
-                          <Pressable
-                            onPress={() =>
-                              Alert.alert('Invite people', 'Sharing lists with other phones is coming in the next version! 🍩')
-                            }
-                          >
-                            <Text style={[styles.pencil, { color: colors.frostingDark }]}> + invite</Text>
-                          </Pressable>
-                        )}
                       </View>
                     </View>
                   </View>

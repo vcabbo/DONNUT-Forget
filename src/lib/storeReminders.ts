@@ -11,7 +11,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { ensureNotifications, notifyNow } from './notifications';
 import { loadState, uid } from './storage';
 import { REMINDER_MIN_AGE, Settings, Store } from './types';
@@ -43,10 +43,7 @@ async function remindAtStore(storeId?: string) {
 
   const due = state.lists.filter(
     (l) =>
-      l.isGrocery &&
-      now - l.createdAt >= REMINDER_MIN_AGE &&
-      l.items.some((i) => !i.done) &&
-      now - (reminded[l.id] ?? 0) >= REMIND_EVERY,
+      l.isGrocery && now - l.createdAt >= REMINDER_MIN_AGE && l.items.some((i) => !i.done) && now - (reminded[l.id] ?? 0) >= REMIND_EVERY,
   );
   if (due.length === 0) return;
 
@@ -56,9 +53,35 @@ async function remindAtStore(storeId?: string) {
   await AsyncStorage.setItem(REMINDED_KEY, JSON.stringify(reminded));
 }
 
+/**
+ * Google Play's "prominent disclosure": before the system asks for background location,
+ * say in the app what it is used for. Resolves true when the person wants to go on.
+ */
+export const LOCATION_DISCLOSURE =
+  'DONNUT FORGET uses your location in the background, even when the app is closed or not in use, ' +
+  'to notice when you are near a grocery store and remind you about unfinished grocery lists.\n\n' +
+  'Your location stays on your phone. To find grocery stores near you, your position is sent to ' +
+  'OpenStreetMap, without your name or any ID. You can turn store reminders off at any time in Settings.';
+
+function confirmBackgroundLocation(): Promise<boolean> {
+  return new Promise((resolve) =>
+    Alert.alert(
+      'Store reminders use your location',
+      LOCATION_DISCLOSURE,
+      [
+        { text: 'No thanks', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Continue', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    ),
+  );
+}
+
 /** Ask for foreground + background location. Returns a user-facing problem, or null if OK. */
 export async function requestLocationAccess(): Promise<string | null> {
   if (Platform.OS === 'web') return 'Store reminders only work in the phone app.';
+  const already = await Location.getBackgroundPermissionsAsync().catch(() => null);
+  if (!already?.granted && !(await confirmBackgroundLocation())) return 'Store reminders stay off.';
   const fg = await Location.requestForegroundPermissionsAsync();
   if (!fg.granted) return 'Location permission was not given, so store reminders stay off.';
   try {

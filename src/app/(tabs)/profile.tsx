@@ -5,7 +5,6 @@ import { notebook, NotebookPage } from '../../components/NotebookPage';
 import { HandBox } from '../../components/Paper';
 import { useStore } from '../../lib/store';
 import { colors, fonts } from '../../lib/theme';
-import { ROLE_INFO, Role } from '../../lib/types';
 
 export default function ProfileScreen() {
   const { state, setProfileName } = useStore();
@@ -47,15 +46,6 @@ export default function ProfileScreen() {
         {state.lists.length} lists · {items - done} to get · {done} crossed out · {state.trash.length} in the trash
       </Text>
 
-      <Text style={notebook.h}>👥 Roles in a shared list</Text>
-      {(Object.keys(ROLE_INFO) as Role[]).map((r) => (
-        <Text key={r} style={notebook.text}>
-          <Text style={{ fontFamily: fonts.handBold }}>{ROLE_INFO[r].label}:</Text> {ROLE_INFO[r].description}
-        </Text>
-      ))}
-      <Text style={[notebook.small, { marginTop: 8 }]}>
-        Inviting people is coming soon. Shared lists will be saved on their phones too, so they work offline.
-      </Text>
     </NotebookPage>
   );
 }

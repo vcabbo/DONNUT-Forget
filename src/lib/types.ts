@@ -48,7 +48,7 @@ export interface ShoppingList {
 export interface TossProgress {
   arena: 'room' | 'sling';
   launched: number; // balls thrown at this list so far (all missed, or the last one is flying)
-  paidFor: number; // retries already paid for with videos
+  paidFor: number; // retries already paid for (with breaks)
 }
 
 export interface Store {
