@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Donnut Forget play test</title>
+<meta name="claude:search" content="A playable web version of Donnut Forget, a shopping list app where a finished list crumples into a paper ball that you throw in the bin. Pick any level, 3D room or slingshot, including the harder repeats, or open the whole app. Wooden desk look with handwritten labels and a picture of every level.">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--desk:#D9B88C;--edge:#B98E5A;--ink:#22348F;--dark:#3A2410;--paper:#FFFDF6;--pink:#D93F83}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--dark);font:18px/1.45 'Patrick Hand','Comic Sans MS',cursive;overflow-x:clip}
+h1,h2,button,.n{font-family:Caveat,'Segoe Print',cursive;font-weight:700}
+main{max-width:1160px;margin:auto;padding:0 18px 60px}
+header{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,38%);align-items:center;gap:16px;padding:28px 0 18px}
+h1{font-size:clamp(42px,8vw,76px);line-height:.95;margin:0;color:var(--ink)}
+header p{margin:14px 0 18px;max-width:34em}
+.ball{aspect-ratio:1;background:url(img/ball.webp) center/contain no-repeat;filter:drop-shadow(10px 22px 14px #3a241066)}
+button{font-size:24px;line-height:1.1;min-height:48px;padding:8px 18px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:5px 9px 4px 8px;cursor:pointer}
+button.go{background:var(--ink);color:#fff}
+button:focus-visible{outline:4px solid var(--pink);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+h2{font-size:38px;line-height:1.05;margin:34px 0 2px;color:var(--dark)}
+section>p{margin:0 0 14px}
+.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.levels button{padding:8px 8px 10px;text-align:left;border:0;border-radius:3px;box-shadow:2px 5px 10px #3a241055;color:var(--ink);position:relative}
+.levels img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:2px;margin-bottom:6px}
+.levels small{display:block;font:16px/1.2 'Patrick Hand',cursive;color:var(--dark)}
+.done::after{content:"in the bin ✓";position:absolute;top:14px;right:3px;background:var(--pink);color:#fff;font-size:19px;padding:2px 9px;transform:rotate(4deg)}
+.more{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+.more .done{border-color:var(--pink);color:var(--pink)}.more .done::after{content:" ✓";all:unset}
+@media(max-width:720px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}header{grid-template-columns:minmax(0,1fr) 34%}}
+#stage{position:fixed;inset:0;display:none;flex-direction:column;background:#2B1C10;z-index:2}
+#stage.on{display:flex}
+#bar{display:flex;align-items:center;gap:8px;padding:6px 10px;color:#fff}
+#bar b{flex:1;font:700 23px/1 Caveat,cursive;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bar button{font-size:20px;min-height:44px;padding:4px 12px}
+#phone{flex:1;position:relative;width:100%;max-width:460px;margin:auto;min-height:0;background:var(--paper);overflow:hidden}
+#phone iframe{border:0;width:100%;height:100%;display:block}
+.cover{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:var(--paper)}
+.cover.on{display:flex}
+.cover strong{font:700 46px/1 Caveat,cursive;color:var(--ink)}
+.cover button{width:min(260px,100%)}
+progress{width:min(240px,80%);height:12px;accent-color:var(--pink)}
+@media(min-width:700px){#phone{max-height:900px;margin:0 auto 14px;border-radius:14px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Donnut Forget play test</h1>
+      <p>Pick any level and throw. You don't have to win one to open the next, and nothing you do in a level changes your own lists.</p>
+      <div class="row"><button class="go" id="first">Play from level 1</button><button id="full">Open the full app</button></div>
+    </div>
+    <div class="ball" role="img" aria-label="A crumpled paper ball"></div>
+  </header>
+  <section><h2>3D room</h2><p>Drag down for power, sideways to aim, then let go.</p><div class="levels" id="room"></div><div class="more" id="room2"></div></section>
+  <section><h2>Slingshot</h2><p>Pull the ball back and let go. The dots show the way.</p><div class="levels" id="sling"></div><div class="more" id="sling2"></div></section>
+  <section><h2>The full app</h2><p>Write lists, cross things off, throw them away and find them in the Trash. Your lists stay in this browser only. Reminders and finding stores only work in the phone app.</p><button id="full2">Open the full app</button></section>
+</main>
+<div id="stage" role="dialog" aria-label="Game">
+  <div id="bar"><button id="back">‹ Levels</button><b id="name"></b><button id="again">Restart</button><button id="next">Next ›</button></div>
+  <div id="phone"></div>
+</div>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const NAMES = {
+    room: ['Warm-up', 'Over there', 'The box', 'Fan on', 'Rolling bin', 'Bookshelf', 'Bouncy cushion', 'Bank shot', 'Swinging sign', 'The boss'],
+    sling: ['First fling', 'Up on the shelf', 'The wall', 'Springboard', 'Headwind', 'Bumpers', 'Elevator', 'Spinner', 'Portals', 'The boss'],
+  };
+  const LAST = 20;
+  const ENGINE_BYTES = 8076553;
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem('playtest:done') || '{}') || {}; } catch {}
+  let now = null; // { style, level } or 'app'
+  let result = null;
+
+  // the drawing engine is the big download: fetch it once, for every level
+  let got = 0;
+  const load = async () => {
+    const r = await fetch('app/canvaskit.wasm');
+    if (!r.ok) throw new Error('engine ' + r.status);
+    const read = r.body.getReader();
+    const parts = [];
+    for (;;) { const { done: end, value } = await read.read(); if (end) break; parts.push(value); got += value.length; const p = $('load'); if (p) p.value = got; }
+    return new Blob(parts).arrayBuffer();
+  };
+  window.engine = load();
+  window.engine.catch(() => {});
+
+  const nameOf = (s, l) => (l <= 10 ? NAMES[s][l - 1] : NAMES[s][5 + ((l - 1) % 5)] + ' +' + (l - 10));
+  const draw = () => {
+    for (const s of ['room', 'sling']) {
+      $(s).innerHTML = NAMES[s].map((n, i) => `<button data-s="${s}" data-l="${i + 1}" class="${done[s + (i + 1)] ? 'done' : ''}"><img src="img/${s}${i + 1}.webp" alt="" loading="lazy">Level ${i + 1}<small>${n}</small></button>`).join('');
+      $(s + '2').innerHTML = '<span>Harder repeats:</span>' + Array.from({ length: LAST - 10 }, (_, i) => i + 11).map((l) => `<button data-s="${s}" data-l="${l}" class="${done[s + l] ? 'done' : ''}" aria-label="Level ${l}, ${nameOf(s, l)}">${l}</button>`).join('');
+    }
+  };
+  const cover = (html) => {
+    let c = $('cover');
+    if (!c) { c = document.createElement('div'); c.id = 'cover'; c.className = 'cover'; $('phone').append(c); }
+    c.innerHTML = html;
+    c.classList.toggle('on', !!html);
+  };
+  let slow = 0;
+  const start = (what) => {
+    now = what;
+    result = null;
+    clearTimeout(slow);
+    const app = what === 'app';
+    $('phone').replaceChildren();
+    const f = document.createElement('iframe');
+    f.name = app ? '' : JSON.stringify(what);
+    f.allow = 'autoplay';
+    f.title = 'Donnut Forget';
+    f.src = 'app/app.html';
+    $('phone').append(f);
+    cover(`<strong>Getting the paper ready…</strong><progress id="load" max="${ENGINE_BYTES}" value="${got}"></progress>`);
+    slow = setTimeout(() => $('load') && cover('<strong>This is taking long</strong><span>Check your connection, then try again.</span><button data-do="again">Try again</button>'), 60000);
+    $('name').textContent = app ? 'The full app' : `Level ${what.level}`;
+    $('again').hidden = app;
+    $('next').hidden = app || what.level >= LAST;
+    $('stage').classList.add('on');
+    document.body.style.overflow = 'hidden';
+  };
+  const close = () => {
+    clearTimeout(slow);
+    now = null;
+    $('phone').replaceChildren();
+    $('stage').classList.remove('on');
+    document.body.style.overflow = '';
+    draw();
+  };
+  const next = () => start({ style: now.style, level: now.level + 1 });
+  const again = () => start(now);
+
+  addEventListener('message', (e) => {
+    const f = $('phone').querySelector('iframe');
+    if (!f || e.source !== f.contentWindow || !e.data || !e.data.donnut) return;
+    const m = e.data;
+    if (m.donnut === 'ready') { clearTimeout(slow); cover(''); }
+    if (m.donnut === 'error' && $('load')) cover('<strong>The game could not start</strong><button data-do="again">Try again</button>');
+    if (m.donnut === 'result') {
+      result = m;
+      if (m.hit) { done[now.style + now.level] = 1; try { localStorage.setItem('playtest:done', JSON.stringify(done)); } catch {} }
+    }
+    if (m.donnut === 'left') {
+      if (!result) return close();
+      const more = now.level < LAST ? `<button data-do="next" class="${result.hit ? 'go' : ''}">Next level</button>` : '';
+      cover(`<strong>${result.hit ? (result.swish ? 'Swish!' : 'In the bin!') : 'Not this time'}</strong>${more}<button data-do="again" class="${result.hit ? '' : 'go'}">Play again</button><button data-do="close">All levels</button>`);
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.l) start({ style: b.dataset.s, level: +b.dataset.l });
+    else if (b.dataset.do) ({ next, again, close })[b.dataset.do]();
+  });
+  $('first').onclick = () => start({ style: 'room', level: 1 });
+  $('full').onclick = $('full2').onclick = () => start('app');
+  $('back').onclick = close;
+  $('again').onclick = again;
+  $('next').onclick = next;
+  draw();
+  const boot = (d) => { if (d && d.now) start(d.now); };
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ now }));
+  if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+}
+</script>
+</body>
+</html>
