@@ -493,9 +493,9 @@ const styles = StyleSheet.create({
   },
   page: { flex: 1, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, overflow: 'hidden' },
   header: { height: HEADER, flexDirection: 'row', alignItems: 'center', paddingLeft: 4, paddingRight: 12, gap: 2 },
-  title: { fontFamily: fonts.handBold, fontSize: 40, color: colors.ink, padding: 0 },
+  title: { fontFamily: fonts.handBold, fontSize: 40, color: colors.ink, padding: 0, paddingRight: 5 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-  pencil: { fontFamily: fonts.print, fontSize: 14, color: colors.pencil },
+  pencil: { paddingRight: 5, fontFamily: fonts.print, fontSize: 14, color: colors.pencil },
   row: {
     height: LINE,
     flexDirection: 'row',
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
     paddingRight: 12,
     paddingBottom: 2,
   },
-  itemText: { fontFamily: fonts.hand, fontSize: 30, lineHeight: 34, color: colors.ink },
+  itemText: { paddingRight: 5, fontFamily: fonts.hand, fontSize: 30, lineHeight: 34, color: colors.ink },
   input: { flex: 1, minWidth: 0, padding: 0, margin: 0, height: 34, outlineWidth: 0 },
   // on the next line of the page, with room for a finger around each word
   menu: { height: LINE, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', maxWidth: 330, paddingLeft: MARGIN_X + 6, paddingRight: 12 },

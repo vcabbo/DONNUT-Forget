@@ -28,8 +28,8 @@ export interface ArenaProps {
   canAim: boolean;
   /** Changes whenever the ball should go back to the start (after a retry). */
   resetKey: number;
-  /** The paper ball, centred on 0,0 and not scaled. */
-  ball: React.ReactNode;
+  /** The paper ball, centred on 0,0 and not scaled, turned by `angle`. */
+  ball: (angle: SharedValue<number>) => React.ReactNode;
   font: SkFont | null;
   /** The arena keeps this on the bin's opening (confetti comes out of it). */
   binTop: SharedValue<{ x: number; y: number }>;

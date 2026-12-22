@@ -112,7 +112,7 @@ export function DeadlineSheet({ visible, title, value, onClose, onChange }: Prop
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(40,25,10,0.4)' },
   sheet: { backgroundColor: colors.paperWhite, padding: 20, paddingBottom: 40, gap: 6 },
-  title: { fontFamily: fonts.handBold, fontSize: 32, color: colors.ink },
+  title: { paddingRight: 5, fontFamily: fonts.handBold, fontSize: 32, color: colors.ink },
   small: { fontFamily: fonts.print, fontSize: 15, color: colors.pencil, marginBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
 });

@@ -1,0 +1,6 @@
+venv/
+out/
+*.npz
+levels.json
+inkpage.png
+__pycache__/

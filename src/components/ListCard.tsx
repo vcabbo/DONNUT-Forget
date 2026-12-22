@@ -88,10 +88,10 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   card: { minHeight: 214, paddingLeft: 30, paddingRight: 10, paddingTop: 6, paddingBottom: 8, overflow: 'hidden' },
-  name: { fontFamily: fonts.handBold, fontSize: 28, color: colors.ink, height: 36 },
-  line: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 24, color: colors.ink },
+  name: { paddingRight: 5, fontFamily: fonts.handBold, fontSize: 28, color: colors.ink, height: 36 },
+  line: { paddingRight: 5, fontFamily: fonts.hand, fontSize: 22, lineHeight: 24, color: colors.ink },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 },
-  count: { fontFamily: fonts.print, fontSize: 14, color: colors.pencil, flexShrink: 1 },
+  count: { paddingRight: 5, fontFamily: fonts.print, fontSize: 14, color: colors.pencil, flexShrink: 1 },
   stamp: {
     position: 'absolute',
     right: 6,

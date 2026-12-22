@@ -2,19 +2,18 @@
  * 🎯 Slingshot: side view. Pull back (anywhere on the screen) and let go.
  * Walls, springboards, bumpers, fans, elevators, spinners and portals.
  */
-import { Canvas, Group, Path, Skia } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Circle, Fill, Group, Skia } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import { Easing, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { buzz, play } from '../../lib/sfx';
-import { colors } from '../../lib/theme';
 import { Arena, ArenaProps, hitFeedback } from '../shared/arena';
 import { BALL_R } from '../shared/ball';
 import { offset } from '../shared/motion';
-import { NotebookBackground } from '../shared/NotebookBackground';
+import { AimDots, Backdrop } from '../shared/Sprite';
 import { slingLevelFor } from './levels';
-import { aimDots, BALL, clampPull, isSwish, isTrickShot, launch, pullToVelocity, Sim, step } from './physics';
-import { BumperView, fit, FanView, Ground, makeBinPaths, PortalView, useBinTransform, useSlingshot, WallView } from './scene';
+import { aimDots, BALL, clampPull, FLOOR, isSwish, isTrickShot, launch, pullToVelocity, Sim, step } from './physics';
+import { BinHalf, BumperView, fit, FanView, PortalView, slingArt, SUN, useBinTransform, useSlingshot, WallView } from './scene';
 
 const BALL_SCALE = BALL / (BALL_R * 1.05); // in world units
 const PULL_SHOW = 0.35; // how far the ball follows your finger
@@ -39,7 +38,6 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
   const level = useMemo(() => slingLevelFor(streak), []); // eslint-disable-line react-hooks/exhaustive-deps
   const { k, ox, oy } = useMemo(() => fit(W, H), []); // eslint-disable-line react-hooks/exhaustive-deps
   const bin = level.bin;
-  const binArt = useMemo(() => makeBinPaths(bin.topW, bin.botW, bin.h), [bin]);
   const home = level.sling;
 
   const clock = useSharedValue(0);
@@ -157,8 +155,11 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
   );
 
   const ballTransform = useDerivedValue(() =>
-    active ? [{ translateX: bx.value }, { translateY: by.value }, { scale: BALL_SCALE }, { rotate: ang.value }] : [{ scale: 0 }],
+    active ? [{ translateX: bx.value }, { translateY: by.value }, { scale: BALL_SCALE }] : [{ scale: 0 }],
   );
+  const ballShadow = useDerivedValue(() => (active ? 0.36 : 0));
+  const shX = useDerivedValue(() => bx.value + SUN.x);
+  const shY = useDerivedValue(() => by.value + SUN.y);
   const dotsPath = useDerivedValue(() => {
     const p = Skia.PathBuilder.Make();
     const pts = aimPts.value;
@@ -169,35 +170,37 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
   return (
     <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
       <Canvas style={StyleSheet.absoluteFill}>
-        <NotebookBackground W={W} H={H} />
+        <Fill color={level.tint} />
         <Group transform={[{ translateX: ox }, { translateY: oy }, { scale: k }]}>
-          <Ground />
-          {level.fans.map((f, i) => (
-            <FanView key={'f' + i} f={f} clock={clock} />
-          ))}
+          <Backdrop art={slingArt(level).bg} view={{ x: -ox / k, y: -oy / k, width: W / k, height: H / k }} />
           {level.portals.map((p, i) => (
             <PortalView key={'p' + i} p={p} clock={clock} />
           ))}
+          {level.fans.map((f, i) => (
+            <FanView key={'f' + i} f={f} clock={clock} />
+          ))}
+          {/* the ball's shadow on the wall behind it */}
+          <Group clip={{ x: -ox / k, y: -oy / k, width: W / k, height: FLOOR - 4 + oy / k }}>
+            <Circle cx={shX} cy={shY} r={BALL} color="#1C1208" opacity={ballShadow}>
+              <BlurMask blur={4} style="normal" />
+            </Circle>
+          </Group>
           {sling.back}
           <Group transform={binTransform}>
-            <Path path={binArt.inside} color="#5E6170" />
-            <Path path={binArt.rimBack} style="stroke" strokeWidth={3} color={colors.ink} strokeCap="round" />
+            <BinHalf level={level} side="binBack" />
           </Group>
-          <Group transform={ballTransform}>{ball}</Group>
+          <Group transform={ballTransform}>{ball(ang)}</Group>
           <Group transform={binTransform}>
-            <Path path={binArt.body} color="#C9CED8" />
-            <Path path={binArt.ribs} style="stroke" strokeWidth={1.3} color="rgba(34,52,143,0.45)" strokeCap="round" />
-            <Path path={binArt.outline} style="stroke" strokeWidth={2.6} color={colors.ink} strokeCap="round" />
-            <Path path={binArt.rimFront} style="stroke" strokeWidth={3.4} color={colors.ink} strokeCap="round" />
+            <BinHalf level={level} side="binFront" />
           </Group>
           {level.walls.map((w, i) => (
-            <WallView key={'w' + i} w={w} i={i} clock={clock} />
+            <WallView key={'w' + i} w={w} i={i} level={level} clock={clock} />
           ))}
           {level.bumpers.map((b, i) => (
-            <BumperView key={'b' + i} b={b} clock={clock} />
+            <BumperView key={'b' + i} b={b} i={i} level={level} clock={clock} />
           ))}
           {sling.front}
-          <Path path={dotsPath} color={colors.ink} opacity={0.8} />
+          <AimDots path={dotsPath} />
         </Group>
       </Canvas>
     </View>

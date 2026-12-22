@@ -41,9 +41,7 @@ export default function TrashScreen() {
             const rot = range(seeded(item.list.id), -4, 4);
             return (
               <Pressable accessibilityLabel={`${item.list.name}, ${item.hit ? 'in the bin' : 'picked up'}`} onPress={() => router.push(`/trash/${item.list.id}`)} style={{ width: cardW, transform: [{ rotate: `${rot}deg` }] }}>
-                <View style={styles.shadow}>
-                  <CrumpledPage list={item.list} width={cardW} />
-                </View>
+                <CrumpledPage list={item.list} width={cardW} />
                 <Text style={styles.caption} numberOfLines={1}>
                   {item.swish ? '🏀 swish · ' : item.hit ? '✓ in · ' : '↓ picked up · '}
                   {new Date(item.trashedAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}
@@ -67,7 +65,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 6 },
   title: { fontFamily: fonts.handBold, fontSize: 46, color: '#4A2E14' },
   stats: { fontFamily: fonts.print, fontSize: 17, color: '#5C3A1A', paddingHorizontal: 20 },
-  shadow: { shadowColor: '#3A2410', shadowOpacity: 0.35, shadowRadius: 6, shadowOffset: { width: 2, height: 4 }, elevation: 4 },
   caption: { fontFamily: fonts.print, fontSize: 15, color: '#4A2E14', marginTop: 6, textAlign: 'center' },
   empty: { fontFamily: fonts.handBold, fontSize: 32, color: '#4A2E14' },
   emptySub: { fontFamily: fonts.print, fontSize: 18, color: '#5C3A1A', textAlign: 'center', marginTop: 6 },

@@ -1,16 +1,15 @@
 /**
- * 🏠 Room: a 3D room drawn in pencil. Drag down for power, sideways to aim.
+ * 🏠 Room: a realistic 3D room. Drag down for power, sideways to aim.
  */
-import { Canvas, Group, Oval, Path, Skia } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Fill, Group, Oval, Path, Skia } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import { Easing, SharedValue, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { buzz, play } from '../../lib/sfx';
-import { colors } from '../../lib/theme';
 import { Arena, ArenaProps, hitFeedback } from '../shared/arena';
 import { ballScale } from '../shared/ball';
-import { NotebookBackground } from '../shared/NotebookBackground';
 import { offset } from '../shared/motion';
+import { AimDots, Backdrop } from '../shared/Sprite';
 import { levelFor } from './levels';
 import {
   aimDots,
@@ -27,20 +26,7 @@ import {
   START,
   step,
 } from './physics';
-import {
-  ballInFront,
-  BinBackView,
-  BinFrontView,
-  BinMarker,
-  BoxView,
-  buildFan,
-  buildLayers,
-  buildRoom,
-  FanView,
-  groundUnder,
-  Moving,
-  RoomView,
-} from './scene';
+import { ballInFront, BinBackView, BinMarker, binOutline, BinPicture, BoxView, buildLayers, ceilingClip, FanView, groundUnder, Moving, roomArt } from './scene';
 
 const PHYS_DT = 1 / 120;
 
@@ -58,9 +44,9 @@ function describe(streak: number, W: number, H: number) {
 function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop, onLaunch, onResult }: ArenaProps) {
   const level = useMemo(() => levelFor(streak), []); // eslint-disable-line react-hooks/exhaustive-deps
   const cam = useMemo(() => makeCam(W, H), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const room = useMemo(() => buildRoom(level, cam), [level, cam]);
+  const room = useMemo(() => roomArt(level, cam), [level, cam]);
+  const outline = useMemo(() => binOutline(level, cam), [level, cam]);
   const layers = useMemo(() => buildLayers(level, cam), [level, cam]);
-  const fans = useMemo(() => level.fans.map((f) => buildFan(f, level, cam)), [level, cam]);
   const start = useMemo(() => describe(streak, W, H).start, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const clock = useSharedValue(0);
@@ -141,7 +127,7 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
           width: w,
           height: w * hgt,
         };
-        shadowOpacity.value = 0.28 * (1 - Math.min(0.85, (s.p.y - g - BALL_CM) / 220));
+        shadowOpacity.value = 0.5 * (1 - Math.min(0.85, (s.p.y - g - BALL_CM) / 220));
         if (s.result) cb.current.onResult(s.result === 'miss' ? 'miss' : isSwish(s) ? 'swish' : isTrickShot(s) ? 'trick' : 'in');
       }
       raf = requestAnimationFrame(loop);
@@ -217,47 +203,47 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
     bx,
     by,
     bs,
-    ang,
     shadow,
     shadowOpacity,
     visible: active,
   };
-  const binLayer = layers.find((L) => L.kind === 'binFront');
 
   return (
     <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
       <Canvas style={StyleSheet.absoluteFill}>
-        <NotebookBackground W={W} H={H} />
-        <RoomView art={room} level={level} font={font} />
-        {fans.map((f, i) => (
-          <FanView key={i} art={f} clock={clock} />
+        <Fill color={level.room.wall} />
+        <Backdrop art={room} view={{ x: 0, y: 0, width: W, height: H }} />
+        {level.fans.map((f, i) => (
+          <FanView key={i} fan={f} level={level} cam={cam} clock={clock} />
         ))}
         {layers.map((L, i) => (
           <Group key={i}>
             <BallSlot k={i} {...slotProps}>
-              {ball}
+              {ball(ang)}
             </BallSlot>
             {L.kind === 'box' ? (
-              <Moving motion={L.box.move} z={L.box.c.z} clock={clock} cam={cam}>
-                <BoxView art={L.art} font={font} />
-              </Moving>
+              <Group clip={ceilingClip(L.box, level, cam)}>
+                <Moving motion={L.box.move} z={L.box.c.z} clock={clock} cam={cam}>
+                  <BoxView art={L.art} box={L.box} cam={cam} />
+                </Moving>
+              </Group>
             ) : (
               <Moving motion={bin.move} z={bin.z} clock={clock} cam={cam}>
-                {L.kind === 'binBack' ? <BinBackView art={L.art} /> : <BinFrontView art={L.art} />}
+                {L.kind === 'binBack' ? <BinBackView art={L.art} level={level} cam={cam} /> : <BinPicture art={L.art} level={level} cam={cam} />}
               </Moving>
             )}
           </Group>
         ))}
         {/* the bin is hidden behind something: show where it is */}
-        {level.binHidden && binLayer && binLayer.kind === 'binFront' && (
+        {level.binHidden && (
           <Moving motion={bin.move} z={bin.z} clock={clock} cam={cam}>
-            <BinMarker art={binLayer.art} clock={clock} font={font} />
+            <BinMarker art={outline} clock={clock} font={font} />
           </Moving>
         )}
         <BallSlot k={layers.length} {...slotProps}>
-          {ball}
+          {ball(ang)}
         </BallSlot>
-        <Path path={dotsPath} color={colors.ink} opacity={0.8} />
+        <AimDots path={dotsPath} />
       </Canvas>
     </View>
   );
@@ -270,7 +256,6 @@ function BallSlot({
   bx,
   by,
   bs,
-  ang,
   shadow,
   shadowOpacity,
   visible,
@@ -281,7 +266,6 @@ function BallSlot({
   bx: SharedValue<number>;
   by: SharedValue<number>;
   bs: SharedValue<number>;
-  ang: SharedValue<number>;
   shadow: SharedValue<{ x: number; y: number; width: number; height: number }>;
   shadowOpacity: SharedValue<number>;
   visible: boolean;
@@ -289,13 +273,15 @@ function BallSlot({
 }) {
   const transform = useDerivedValue(() =>
     visible && slot.value === k
-      ? [{ translateX: bx.value }, { translateY: by.value }, { scale: bs.value }, { rotate: ang.value }]
+      ? [{ translateX: bx.value }, { translateY: by.value }, { scale: bs.value }]
       : [{ scale: 0 }],
   );
   const op = useDerivedValue(() => (visible && slot.value === k ? shadowOpacity.value : 0));
   return (
     <Group>
-      <Oval rect={shadow} color="black" opacity={op} />
+      <Oval rect={shadow} color="#1C1208" opacity={op}>
+        <BlurMask blur={5} style="normal" />
+      </Oval>
       <Group transform={transform}>{children}</Group>
     </Group>
   );

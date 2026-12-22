@@ -8,20 +8,21 @@
  * and a hit or a lost streak is saved the moment it happens. So closing the game,
  * going back or opening it again can never reset your tries.
  */
-import { Canvas, Group, Path, Rect, SkImage, useFont, vec } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Group, Image, Path, Picture, Rect, RoundedRect, SkImage, Skia, SkPicture, useFont, useImage } from '@shopify/react-native-skia';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Easing, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import { Easing, SharedValue, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HandBox, HandButton } from '../../components/Paper';
 import { ARENAS, pickArena } from '../../game';
 import { AdBreak } from '../../game/shared/AdBreak';
 import { ShotResult } from '../../game/shared/arena';
-import { CONFETTI_COLORS, confettiPaths, makeConfetti, renderPage, TEX_SCALE } from '../../game/shared/art';
-import { BALL_R } from '../../game/shared/ball';
-import { crumpleFrame, makeMesh } from '../../game/shared/crumple';
-import { MeshView } from '../../game/shared/MeshView';
+import { CONFETTI_COLORS, confettiPaths, makeConfetti, renderPage } from '../../game/shared/art';
+import { ballScale } from '../../game/shared/ball';
+import { CRUMPLE_BALL_R } from '../../game/shared/crumpleData';
+import { recordCrumple, sheetFor } from '../../game/shared/paper';
+import { BALL_SHEET, PaperBall } from '../../game/shared/PaperBall';
 import { retryCost, retrySeconds } from '../../lib/ads';
 import { confirm } from '../../lib/confirm';
 import { goBack } from '../../lib/nav';
@@ -78,12 +79,13 @@ function Game({ list }: { list: ShoppingList }) {
   const pageCX = W / 2;
   const pageCY = insets.top + 100 + ph / 2;
 
-  const mesh = useMemo(() => makeMesh(list.id, pw, ph, BALL_R * 1.12, TEX_SCALE), [list.id, pw, ph]);
-  const textures = useMemo(() => mesh.texX.map((x, i) => vec(x, mesh.texY[i])), [mesh]);
+  const sheet = useImage(sheetFor(list.id).sheet);
+  const ballSheet = useImage(BALL_SHEET);
   const confetti = useMemo(() => makeConfetti(list.id), [list.id]);
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [tex, setTex] = useState<SkImage | null>(null);
+  const [film, setFilm] = useState<SkPicture[] | null>(null); // the crumple, moment by moment
   const [toss, setToss] = useState<TossProgress>(saved);
   const [shot, setShot] = useState<ShotResult>('in');
   const updateToss = (patch: Partial<TossProgress>) => {
@@ -109,7 +111,7 @@ function Game({ list }: { list: ShoppingList }) {
   const crumple = useSharedValue(0);
   const bx = useSharedValue(pageCX);
   const by = useSharedValue(pageCY);
-  const bs = useSharedValue(1);
+  const bs = useSharedValue(ballScale(CRUMPLE_BALL_R * pw));
   const ang = useSharedValue(0);
   const confT = useSharedValue(0);
   const binTop = useSharedValue({ x: W / 2, y: H / 2 });
@@ -123,16 +125,23 @@ function Game({ list }: { list: ShoppingList }) {
     });
   }, [titleFont, itemFont, tex, list, pw, ph, go]);
 
+  // record the crumple while you look at the page
+  useEffect(() => {
+    if (!tex || !sheet) return;
+    return recordCrumple(tex, sheet, pw, ph, list.color, setFilm);
+  }, [tex, sheet, pw, ph, list.color]);
+
   // 2. hold the page a moment, crumple it, hand the ball to the arena (timers live until unmount)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const started = useRef(false);
+  const shownAt = useRef(0);
   useEffect(() => {
-    if (phase !== 'page' || started.current) return;
+    if (phase === 'page' && !shownAt.current) shownAt.current = Date.now();
+    if (phase !== 'page' || !film || !ballSheet || started.current) return;
     started.current = true;
-    crumple.value = 0.0001; // first frame of the mesh
-    later(650, () => {
+    later(Math.max(60, 650 - (Date.now() - shownAt.current)), () => {
       go('crumple');
       play('crumple');
       buzz.medium();
@@ -140,7 +149,7 @@ function Game({ list }: { list: ShoppingList }) {
       later(850, () => buzz.heavy());
       crumple.value = withSequence(
         withTiming(0.38, { duration: 380, easing: Easing.out(Easing.quad) }),
-        withDelay(70, withTiming(0.7, { duration: 330, easing: Easing.out(Easing.quad) })),
+        withDelay(70, withTiming(0.72, { duration: 330, easing: Easing.out(Easing.quad) })),
         withDelay(70, withTiming(1, { duration: 360, easing: Easing.out(Easing.quad) })),
       );
       later(1300, () => {
@@ -154,7 +163,7 @@ function Game({ list }: { list: ShoppingList }) {
         later(580, () => go(tossRef.current.launched > tossRef.current.paidFor ? 'miss' : 'aim'));
       });
     });
-  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase, film, ballSheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onResult = (r: ShotResult) => {
     if (r !== 'miss') {
@@ -204,10 +213,20 @@ function Game({ list }: { list: ShoppingList }) {
   }, [phase]);
 
   // ---- drawing
-  const frame = useDerivedValue(() => crumpleFrame(mesh, crumple.value), [mesh]);
-  const verts = useDerivedValue(() => frame.value.vertices);
-  const cols = useDerivedValue(() => frame.value.colors);
-  const ballTransform = useDerivedValue(() => [{ translateX: bx.value }, { translateY: by.value }, { scale: bs.value }, { rotate: ang.value }]);
+  const blankPicture = useMemo(() => {
+    const rec = Skia.PictureRecorder();
+    rec.beginRecording();
+    return rec.finishRecordingAsPicture();
+  }, []);
+  const moment = useDerivedValue(() => (film ? film[Math.round(crumple.value * (film.length - 1))] : blankPicture), [film]);
+  const ballTransform = useDerivedValue(() => [{ translateX: bx.value }, { translateY: by.value }, { scale: bs.value }]);
+  // the page floats above the room: its shadow gets smaller with it
+  const under = useDerivedValue(() => {
+    const k = 1 - 0.62 * crumple.value;
+    const [w, h] = [pw * k, (ph * k * (1 + (pw / ph - 1) * crumple.value))];
+    const r = (w / 2) * Math.min(1, crumple.value * 1.6);
+    return { rect: { x: pageCX - w / 2 + 6, y: pageCY - h / 2 + 14, width: w, height: h }, rx: r, ry: r };
+  });
   const confettiLayers = CONFETTI_COLORS.map((_, ci) =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useDerivedValue(() => confettiPaths(confetti, confT.value, binTop.value.x, binTop.value.y, ci)),
@@ -218,7 +237,7 @@ function Game({ list }: { list: ShoppingList }) {
   // balls that missed (the one in the air or in the bin doesn't count)
   const misses = toss.launched - (phase === 'flying' || phase === 'hit' ? 1 : 0);
   const cost = retryCost(misses);
-  const Ball = tex ? <MeshView vertices={verts} colors={cols} textures={textures} image={tex} /> : null;
+  const ball = (angle: SharedValue<number>) => (ballSheet ? <PaperBall image={ballSheet} angle={angle} color={list.color} /> : null);
   const ArenaView = arena.View;
 
   return (
@@ -231,7 +250,7 @@ function Game({ list }: { list: ShoppingList }) {
         active={inArena}
         canAim={phase === 'aim'}
         resetKey={resetKey}
-        ball={Ball}
+        ball={ball}
         font={labelFont}
         binTop={binTop}
         onLaunch={onLaunch}
@@ -241,11 +260,19 @@ function Game({ list }: { list: ShoppingList }) {
       {/* the page, the crumple and the confetti float above the arena */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Canvas style={StyleSheet.absoluteFill}>
-          {(phase === 'loading' || phase === 'page') && <Rect x={0} y={0} width={W} height={H} color="rgba(251,250,244,0.55)" />}
-          {(phase === 'loading' || phase === 'page') && (
-            <Rect x={pageCX - pw / 2 + 4} y={pageCY - ph / 2 + 6} width={pw} height={ph} color="rgba(0,0,0,0.12)" />
+          {!inArena && phase !== 'ready' && <Rect x={0} y={0} width={W} height={H} color="rgba(251,250,244,0.5)" />}
+          {!inArena && phase !== 'ready' && (
+            <RoundedRect rect={under} color="#1C1208" opacity={0.34}>
+              <BlurMask blur={13} style="normal" />
+            </RoundedRect>
           )}
-          {!inArena && <Group transform={ballTransform}>{Ball}</Group>}
+          {phase === 'page' && tex && <Image image={tex} x={pageCX - pw / 2} y={pageCY - ph / 2} width={pw} height={ph} fit="fill" />}
+          {phase === 'crumple' && (
+            <Group transform={[{ translateX: pageCX }, { translateY: pageCY }]}>
+              <Picture picture={moment} />
+            </Group>
+          )}
+          {phase === 'ready' && <Group transform={ballTransform}>{ball(ang)}</Group>}
           {confettiLayers.map((p, i) => (
             <Path key={i} path={p} color={CONFETTI_COLORS[i]} opacity={confOpacity} />
           ))}
@@ -255,7 +282,11 @@ function Game({ list }: { list: ShoppingList }) {
       {/* HUD */}
       <View pointerEvents="box-none" style={[styles.hud, { top: insets.top + 8 }]}>
         <Pressable onPress={() => goBack(`/list/${list.id}`)} hitSlop={10} disabled={phase === 'flying' || phase === 'hit'}>
-          <Text style={styles.later}>{phase === 'hit' ? '' : '✕ later'}</Text>
+          {phase !== 'hit' && (
+            <HandBox seed="later" fill="rgba(255,253,246,0.9)" style={styles.laterBox}>
+              <Text style={styles.later}>✕ later</Text>
+            </HandBox>
+          )}
         </Pressable>
         <HandBox seed="streak" fill="#FFF3C4" style={styles.streak}>
           <Text style={styles.streakText}>🔥 {streak + (phase === 'hit' ? 1 : 0)}</Text>
@@ -266,14 +297,16 @@ function Game({ list }: { list: ShoppingList }) {
       {phase === 'page' && <Text style={[styles.banner, { top: insets.top + 56 }]}>All done! ✓</Text>}
       {phase === 'crumple' && <Text style={[styles.banner, { top: insets.top + 56 }]}>*crunch crunch*</Text>}
       {(phase === 'ready' || phase === 'aim' || phase === 'flying') && (
-        <View pointerEvents="none" style={[styles.levelBox, { top: insets.top + 12 }]}>
-          <Text style={styles.level}>
-            {arena.id === 'room' ? '🏠' : '🎯'} Level {info.n}
-          </Text>
-          <Text style={styles.levelName} numberOfLines={1}>
-            {info.name}
-            {misses ? ` · try ${misses + 1}` : ''}
-          </Text>
+        <View pointerEvents="none" style={[styles.levelBox, { top: insets.top + 8 }]}>
+          <HandBox seed={'level' + info.n} fill="rgba(255,253,246,0.9)" style={styles.levelCard}>
+            <Text style={styles.level}>
+              {arena.id === 'room' ? '🏠' : '🎯'} Level {info.n}
+            </Text>
+            <Text style={styles.levelName} numberOfLines={1}>
+              {info.name}
+              {misses ? ` · try ${misses + 1}` : ''}
+            </Text>
+          </HandBox>
         </View>
       )}
 
@@ -338,14 +371,16 @@ function Game({ list }: { list: ShoppingList }) {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.paperWhite },
   hud: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  later: { fontFamily: fonts.handBold, fontSize: 24, color: colors.inkSoft, paddingTop: 8 },
+  later: { fontFamily: fonts.handBold, fontSize: 24, color: colors.ink },
+  laterBox: { paddingHorizontal: 12, paddingVertical: 4 },
+  levelCard: { paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center' },
   streak: { paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center', transform: [{ rotate: '2deg' }] },
   streakText: { fontFamily: fonts.handBold, fontSize: 30, color: colors.danger },
   bestText: { fontFamily: fonts.print, fontSize: 13, color: colors.inkSoft, marginTop: -4 },
   banner: { position: 'absolute', alignSelf: 'center', fontFamily: fonts.handBold, fontSize: 36, color: colors.ink },
   levelBox: { position: 'absolute', alignSelf: 'center', alignItems: 'center', maxWidth: '44%' },
   level: { fontFamily: fonts.handBold, fontSize: 28, color: colors.ink, lineHeight: 30 },
-  levelName: { fontFamily: fonts.hand, fontSize: 21, color: colors.inkSoft },
+  levelName: { fontFamily: fonts.hand, fontSize: 21, color: colors.ink, paddingRight: 4 },
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 24 },
   hitText: { fontFamily: fonts.handBold, fontSize: 64, color: colors.frostingDark, transform: [{ rotate: '-5deg' }] },
   missText: { fontFamily: fonts.handBold, fontSize: 46, color: colors.danger },

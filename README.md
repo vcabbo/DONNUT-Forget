@@ -13,7 +13,7 @@ Everything is saved on your phone, so it opens and works even without internet.
 3. Throw it into the bin. There are **two throw styles** (pick one in ⚙️ Settings → *Throw style*;
    the default **Mix them up** takes turns):
 
-   - 🏠 **3D room**: throw *into* a little room drawn in pencil. **Drag down** for power and **sideways** to aim.
+   - 🏠 **3D room**: throw *into* a realistic little 3D room. **Drag down** for power and **sideways** to aim.
      Only **3 dots** show where the ball starts to go. If the bin is hidden behind something, a red
      **"bin ↓"** marker shows where it is.
    - 🎯 **Slingshot**: side view. **Pull back** and let go, like a slingshot. Again only **3 dots** to aim.
@@ -108,19 +108,23 @@ src/game/                   the throw game
   shared/                   used by both styles
     arena.ts                how a style plugs into the toss screen (+ hit sounds)
     art.tsx                 page texture, confetti
-    crumple.ts, MeshView    the paper mesh: crumple animation, opened-ball look
+    paper.ts, PaperBall     real paper: the crumple (simulated), the ball, the opened sheets
+    Sprite.tsx, gameArt.ts  the rendered pictures and where they go
     motion.ts               things that move back and forth
     AdBreak.tsx             retry break (catch your breath)
   room/                     🏠 3D room
     levels.ts               the 10 rooms  ← edit levels here
     physics.ts              3D ball physics + camera (pure, testable)
-    scene.tsx               draws walls, boxes, shelves, fans, bin, "bin ↓" marker
+    scene.tsx               places the rendered room, boxes, fans, bin, "bin ↓" marker
     RoomArena.tsx           aiming + flight
   sling/                    🎯 slingshot
     levels.ts               the 10 levels  ← edit levels here
     physics.ts              2D physics: walls, springs, bumpers, fans, portals
-    scene.tsx               draws them
+    scene.tsx               places the rendered wall and everything that moves
     SlingArena.tsx          aiming + flight
+
+assets/game/                rendered pictures of the levels and the paper
+scripts/render3d/           makes those pictures (Blender)
 
 src/components/             Donut mascot, paper pieces, hand-drawn strike lines
 src/lib/                    app state (store.tsx), storage, sounds, notifications, store reminders
@@ -134,6 +138,8 @@ eas.json                    cloud build profiles (preview APK, store builds)
 
 Open `src/game/room/levels.ts` or `src/game/sling/levels.ts` and add an entry to the list.
 Levels are plain data (positions, sizes, what moves). The level number comes from the streak.
+The pictures are rendered from the same numbers: after changing a position, render that level again
+(see [`scripts/render3d`](scripts/render3d/README.md)).
 Before adding one, make sure it can be won from several moments and isn't easier or harder than its neighbours.
 
 ## 🚀 Publish on the App Store & Google Play

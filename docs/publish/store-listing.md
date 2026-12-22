@@ -39,7 +39,7 @@ DONUT FORGET
 
 CRUMPLE IT, THROW IT
 When everything is crossed off, the page crumples into a paper ball. Now throw it in the bin!
-• Two ways to play: throw into a little 3D room drawn in pencil, or fling it with a slingshot past walls, springboards, bumpers, fans and portals.
+• Two ways to play: throw into a realistic little 3D room, or fling it with a slingshot past walls, springboards, bumpers, fans and portals.
 • 20 levels (10 per style), then harder remixes forever.
 • Every hit grows your streak. Missed? Catch your breath and try again, but only three times.
 • Swishes, trick shots and confetti.

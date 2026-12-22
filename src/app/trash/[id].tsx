@@ -24,7 +24,7 @@ export default function TrashedListScreen() {
           </View>
           {t ? (
             <>
-              <View style={styles.shadow}>
+              <View style={styles.page}>
                 <CrumpledPage list={t.list} width={Math.min(width - 36, 420)} />
               </View>
               <Text style={styles.note}>
@@ -68,6 +68,6 @@ export default function TrashedListScreen() {
 
 const styles = StyleSheet.create({
   top: { alignSelf: 'stretch', flexDirection: 'row' },
-  shadow: { shadowColor: '#3A2410', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 2, height: 6 }, elevation: 6, transform: [{ rotate: '-1.5deg' }] },
+  page: { transform: [{ rotate: '-1.5deg' }] },
   note: { fontFamily: fonts.print, fontSize: 19, color: '#4A2E14', textAlign: 'center' },
 });
