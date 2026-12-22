@@ -29,14 +29,17 @@ export const SUN = { x: 36, y: 49 };
 
 /** The rubber bands, only while you pull. Returns the parts behind and in front of the ball. */
 export function useSlingshot(x: number, y: number, ballX: SharedValue<number>, ballY: SharedValue<number>, pulling: SharedValue<number>) {
-  const band = (side: number) => {
-    'worklet';
+  // (written out twice: a derived value only follows the shared values it uses directly)
+  const back = useDerivedValue(() => {
     const p = Skia.PathBuilder.Make();
-    if (pulling.value > 0) p.moveTo(x + side * 14.6, y - 5).lineTo(ballX.value + side * 5, ballY.value + 2);
+    if (pulling.value > 0) p.moveTo(x - 14.6, y - 5).lineTo(ballX.value - 5, ballY.value + 2);
     return p.build();
-  };
-  const back = useDerivedValue(() => band(-1));
-  const front = useDerivedValue(() => band(1));
+  });
+  const front = useDerivedValue(() => {
+    const p = Skia.PathBuilder.Make();
+    if (pulling.value > 0) p.moveTo(x + 14.6, y - 5).lineTo(ballX.value + 5, ballY.value + 2);
+    return p.build();
+  });
   const rubber = (path: SharedValue<SkPath>) => (
     <Group>
       <Path path={path} style="stroke" strokeWidth={5} color="#6E1A18" strokeCap="round" />
@@ -172,7 +175,12 @@ export function BinHalf({ level, side }: { level: SlingLevel; side: 'binBack' | 
   const { x, topW } = level.bin;
   return (
     <Group origin={{ x, y: 0 }} transform={[{ scaleX: topW / art.binW }]}>
-      {side === 'binBack' && <Shadow art={art.shadows.binFront} />}
+      {side === 'binBack' && (
+        // the shadow falls on the wall, not on the table
+        <Group clip={{ x: -400, y: -400, width: 1200, height: (level.bin.floorY === FLOOR ? FLOOR - 5 : FLOOR + 400) + 400 }}>
+          <Shadow art={art.shadows.binFront} />
+        </Group>
+      )}
       {side === 'binBack' && level.bin.floorY === FLOOR && (
         <Rect x={x - level.bin.botW / 2 - 3} y={FLOOR - 3} width={level.bin.botW + 14} height={7} color="#1C1208" opacity={0.45}>
           <BlurMask blur={3} style="normal" />

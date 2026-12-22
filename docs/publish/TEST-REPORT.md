@@ -123,3 +123,15 @@ Every changed level up to 15 was won in the browser with a real drag, and 15,938
 
 Real notifications, location prompts and geofencing, sounds and vibration, and the native builds themselves need a real phone.
 They're on the checklist for your TestFlight / APK test ([CHECKLIST.md](CHECKLIST.md)).
+
+## Realistic paper and levels (22 December 2026)
+
+The paper, the ball, the Trash pages and all 20 levels are now rendered 3D pictures instead of drawings.
+The level numbers and the ball physics did not change, so the difficulty is the same.
+
+Found and fixed while checking: letters cut off at the end of handwritten words, the level label covering its neighbours on
+very small phones, and rubber bands that did not show while pulling.
+
+Tested in a browser: all earlier checks again (app 73, saved data 31, sizes 72, touch 17, holding, stores 10, pretend phone 29,
+game 35, ease of use 32), real throws that scored in 11 levels and repeat levels, and thousands of random throws. iPhone and Android code builds without errors.
+**Not tested on a real phone:** how smooth the crumple is, and how the pictures look on its screen.

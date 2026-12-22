@@ -80,7 +80,7 @@ WALL=55; DC=1600
 WC=['#E9DFC6','#BFD8E2','#E8CDB0','#EFC6D2','#BFDCC6','#F0DCA0','#D2C6E6','#BCD3EA','#CDBFE6','#E6BFA2'][n-1]
 wc=[x*.62 for x in lin(WC)]; wall=mat('wall',wc,.85,bump=(60,.12),var=.02,vscale=1.2)
 tab=wood('tab',(.36,.19,.085),(.5,4,4),None,.35,.45,.35); trim=mat('trim','#F1EDE3',.45); panel=mat('panel',[x*.55+.35 for x in wc],.5)
-cube((200,300,WALL+5),(700,700,5),wall,0); cube((200,-6,-2),(700,6,62),tab,1.2)
+cube((200,300,WALL+5),(700,700,5),wall,0); cube((200,-30,-2),(700,30,62),tab,1.2)
 cube((200,95,WALL-1),(700,95,1),panel,0); cube((200,192,WALL-3),(700,4,3.6),trim,1.4); cube((200,7,WALL-2),(700,7,2.4),trim,.8)
 for i in range(-14,30): cube((i*30,98,WALL-2),(.55,90,.35),mat('gr','#8d8d88',1),0)
 # light: a sun patch with window bars, a soft sky
@@ -120,7 +120,7 @@ def wallpiece(w):
             for f in(-.93,.93):
                 for z in(-29,29): cyl((mx+f*ln,my,z),(mx+f*ln,my+1100,z),.7,dark,v=12); ball((mx+f*ln,my+4.6,z),2,brass)
     else:
-        cube((mx,my,(WALL-38)/2),(4,ln+(4 if n==9 else 3),(WALL+37)/2),oakv,1.6,seg=5)
+        cube((mx,my,(WALL-38)/2),(4,ln-(2 if n==9 else -3),(WALL+37)/2),oakv,1.6,seg=5)
 def bumper(b):
     x,y,r=b['c']['x'],U(b['c']['y']),b['r']; cyl((x,y,WALL),(x,y,6),r*.34,chrome); cyl((x,y,10),(x,y,-9),r*.86,mat('bc','#FFF6E2',.35,coat=.6),bev=2)
     torus((x,y,-1),r-4.2,4.2,mat('rub','#D8342E',.5,spec=.5),False); cyl((x,y,-8),(x,y,-12),r*.62,mat('bcap','#F6B32E',.25,coat=.8),bev=1.6); ball((x,y,-12),r*.2,mat('bn','#D8342E',.3,coat=.6),(1,1,.5))
@@ -155,7 +155,11 @@ def show(f):
     for o in allo: o.visible_camera=f(o) and 'gobo' not in o
 from PIL import Image, ImageFilter
 for o in allo: o.hide_render=o in ingroup
-show(lambda o:True); render(f'{OUT}sling{n}_bg.png')
+show(lambda o:True); bgf=f'{OUT}sling{n}_bg.png'
+if len(sys.argv)>4: # 'table': only the strip with the table again
+    top=round((686-Y0)*K); s.render.use_border=True; s.render.use_crop_to_border=True; s.render.border_min_x=0; s.render.border_max_x=1; s.render.border_min_y=0; s.render.border_max_y=1-top/H
+    render(OUT+f'strip{n}.png'); a=Image.open(bgf); b=Image.open(OUT+f'strip{n}.png').convert('RGB'); a.paste(b,(0,a.height-b.height)); a.save(bgf); sys.exit()
+render(bgf)
 for o in allo: o.hide_render=False
 man={}; s.render.film_transparent=True; s.render.image_settings.color_mode='RGBA'; bpy.context.view_layer.update()
 for g,os_ in groups.items():

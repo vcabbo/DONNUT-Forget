@@ -216,10 +216,12 @@ if not only or 'bg' in only:
     for o in allo: o.hide_render=ingroup.get(o) in ('binBack','binFront') or ingroup.get(o) in moving
     show(lambda o:True); render(f'{OUT}room{n}_bg.png')
     for o in allo: o.hide_render=False
-man={}
+man=json.load(open(f'{OUT}room{n}.json')) if only else {}
 s.render.film_transparent=True; s.render.image_settings.color_mode='RGBA'
 for g,os_ in groups.items():
     if only and g not in only: continue
+    # the bin and other moving things must not leave their shadow on something that stays put
+    for o in allo: o.hide_render=g.startswith('box_') and g not in moving and ingroup.get(o)!=g and (ingroup.get(o) in moving or ingroup.get(o) in('binBack','binFront'))
     show(lambda o:ingroup.get(o)==g); xs=[];ys=[]; bpy.context.view_layer.update()
     for o in os_:
         for q in o.bound_box:

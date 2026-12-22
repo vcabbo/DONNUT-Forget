@@ -298,11 +298,11 @@ function Game({ list }: { list: ShoppingList }) {
       {phase === 'crumple' && <Text style={[styles.banner, { top: insets.top + 56 }]}>*crunch crunch*</Text>}
       {(phase === 'ready' || phase === 'aim' || phase === 'flying') && (
         <View pointerEvents="none" style={[styles.levelBox, { top: insets.top + 8 }]}>
-          <HandBox seed={'level' + info.n} fill="rgba(255,253,246,0.9)" style={styles.levelCard}>
-            <Text style={styles.level}>
-              {arena.id === 'room' ? '🏠' : '🎯'} Level {info.n}
+          <HandBox seed={'level' + info.n} fill="rgba(255,253,246,0.9)" style={[styles.levelCard, W < 375 && { paddingHorizontal: 7 }]}>
+            <Text style={[styles.level, W < 375 && { fontSize: 22, lineHeight: 26 }]} numberOfLines={1}>
+              {W < 375 ? '' : arena.id === 'room' ? '🏠 ' : '🎯 '}Level {info.n}
             </Text>
-            <Text style={styles.levelName} numberOfLines={1}>
+            <Text style={[styles.levelName, { maxWidth: W - 230 }, W < 375 && { fontSize: 17, maxWidth: W - 238 }]} numberOfLines={1}>
               {info.name}
               {misses ? ` · try ${misses + 1}` : ''}
             </Text>
@@ -378,8 +378,8 @@ const styles = StyleSheet.create({
   streakText: { fontFamily: fonts.handBold, fontSize: 30, color: colors.danger },
   bestText: { fontFamily: fonts.print, fontSize: 13, color: colors.inkSoft, marginTop: -4 },
   banner: { position: 'absolute', alignSelf: 'center', fontFamily: fonts.handBold, fontSize: 36, color: colors.ink },
-  levelBox: { position: 'absolute', alignSelf: 'center', alignItems: 'center', maxWidth: '44%' },
-  level: { fontFamily: fonts.handBold, fontSize: 28, color: colors.ink, lineHeight: 30 },
+  levelBox: { position: 'absolute', alignSelf: 'center', alignItems: 'center' },
+  level: { fontFamily: fonts.handBold, fontSize: 28, color: colors.ink, lineHeight: 30, paddingRight: 4 },
   levelName: { fontFamily: fonts.hand, fontSize: 21, color: colors.ink, paddingRight: 4 },
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 24 },
   hitText: { fontFamily: fonts.handBold, fontSize: 64, color: colors.frostingDark, transform: [{ rotate: '-5deg' }] },
