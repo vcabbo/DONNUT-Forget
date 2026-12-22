@@ -1,10 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleProp,
@@ -19,6 +17,7 @@ import { DeadlineSheet, formatDeadline } from '../../components/DeadlineSheet';
 import { Donut } from '../../components/Donut';
 import { HandStrike } from '../../components/HandStrike';
 import { HandButton, RuledLines, TornEdge, Desk } from '../../components/Paper';
+import { confirm } from '../../lib/confirm';
 import { goBack } from '../../lib/nav';
 import { buzz, play } from '../../lib/sfx';
 import { canEdit, MAX_ITEM, MAX_NAME, myRole, useStore } from '../../lib/store';
@@ -28,22 +27,12 @@ import { Item, ROLE_INFO } from '../../lib/types';
 const HEADER = LINE * 3; // title area above the first rule line
 const MARGIN_X = 46;
 
-function confirm(title: string, message: string, onYes: () => void) {
-  if (Platform.OS === 'web') {
-    if (globalThis.confirm?.(`${title}\n${message}`)) onYes();
-    return;
-  }
-  Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: onYes },
-  ]);
-}
-
 export default function ListScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const list = store.state.lists.find((l) => l.id === id);
   const draft = useRef('');
+  const addInput = useRef<(() => void) | null>(null); // puts what is being written on the list
   const [editingName, setEditingName] = useState(false);
   const [deadlineFor, setDeadlineFor] = useState<'list' | Item | null>(null);
   const [justToggled, setJustToggled] = useState<string | null>(null);
@@ -107,6 +96,7 @@ export default function ListScreen() {
 
   const openGame = () => {
     stopTimer(); // or a second game would open on top of this one
+    if (draft.current.trim()) return addInput.current?.(); // still something being written: that goes on the list first
     router.push(`/toss/${list.id}`);
   };
 
@@ -126,15 +116,16 @@ export default function ListScreen() {
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           {/* on the desk, above the pad */}
           <View style={styles.topBar}>
-            <Pressable onPress={() => goBack()} hitSlop={12} accessibilityLabel="Back">
+            <Pressable onPress={() => goBack()} hitSlop={12} accessibilityLabel="Back" style={styles.topButton}>
               <Text style={styles.deskText}>‹ lists</Text>
             </Pressable>
             {role === 'owner' && (
               <Pressable
                 hitSlop={12}
                 accessibilityLabel="Delete list"
+                style={styles.topButton}
                 onPress={() =>
-                  confirm('Delete list?', `"${list.name}" will be removed without throwing it.`, () => {
+                  confirm('Delete list?', `"${list.name}" will be removed without throwing it.`, 'Delete', () => {
                     store.deleteList(list.id);
                     goBack();
                   })
@@ -186,12 +177,14 @@ export default function ListScreen() {
                         </Pressable>
                       )}
                       <View style={styles.meta}>
-                        <Pressable disabled={!editable} onPress={() => setDeadlineFor('list')}>
+                        <Pressable disabled={!editable} onPress={() => setDeadlineFor('list')} style={styles.deadline}>
                           <Text style={styles.pencil}>⏰ {list.deadline ? formatDeadline(list.deadline) : 'no deadline'}</Text>
                         </Pressable>
-                        <Text style={styles.pencil}>
-                          · {list.members.map((m) => `${m.name} (${ROLE_INFO[m.role].label.toLowerCase()})`).join(', ')}
-                        </Text>
+                        {list.members.length > 1 && (
+                          <Text style={styles.pencil}>
+                            · {list.members.map((m) => `${m.name} (${ROLE_INFO[m.role].label.toLowerCase()})`).join(', ')}
+                          </Text>
+                        )}
                       </View>
                     </View>
                   </View>
@@ -214,7 +207,10 @@ export default function ListScreen() {
                       }}
                       onEditEnd={() => setEditingItem((cur) => (cur === item.id ? null : cur))}
                       onToggle={() => toggle(item)}
-                      onLongPress={() => editable && setMenuFor(menuFor === item.id ? null : item.id)}
+                      onLongPress={() => {
+                        setMenuFor(menuFor === item.id ? null : item.id);
+                        store.tipDone('menu');
+                      }}
                       onDeadline={() => {
                         setMenuFor(null);
                         setDeadlineFor(item);
@@ -228,7 +224,7 @@ export default function ListScreen() {
 
                   {editable && (
                     <View style={styles.row}>
-                      <AddInput inputRef={inputRef} draft={draft} onAdd={add} />
+                      <AddInput inputRef={inputRef} draft={draft} submitRef={addInput} onAdd={add} onLeave={(text) => store.addItem(list.id, text)} />
                     </View>
                   )}
 
@@ -239,7 +235,7 @@ export default function ListScreen() {
                     </View>
                   )}
 
-                  {list.items.length === 0 && (
+                  {editable && !allDone && !store.state.tips.menu && (
                     <Text style={[styles.pencil, { marginLeft: MARGIN_X + 12, marginTop: 6 }]}>
                       tip: tap an item to cross it out · hold it for more
                     </Text>
@@ -270,17 +266,38 @@ export default function ListScreen() {
 function AddInput({
   inputRef,
   draft,
+  submitRef,
   onAdd,
+  onLeave,
 }: {
   inputRef: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
   draft: React.RefObject<string>;
+  submitRef: React.RefObject<(() => void) | null>;
   onAdd: (text: string) => void;
+  /** The screen closes while something is still written here: keep it. */
+  onLeave: (text: string) => void;
 }) {
   const [text, setText] = useState('');
   const change = (t: string) => {
     draft.current = t;
     setText(t);
   };
+  const submit = () => {
+    change('');
+    onAdd(text);
+  };
+  const leave = useRef(onLeave);
+  useEffect(() => {
+    submitRef.current = submit;
+    leave.current = onLeave;
+  });
+  useEffect(
+    () => () => {
+      if (draft.current.trim()) leave.current(draft.current);
+      draft.current = '';
+    },
+    [draft],
+  );
   return (
     <TextInput
       ref={inputRef}
@@ -288,14 +305,11 @@ function AddInput({
       value={text}
       onChangeText={change}
       placeholder="+ write something…"
-      placeholderTextColor="rgba(34,52,143,0.35)"
+      placeholderTextColor={colors.hint}
       style={[styles.itemText, styles.input]}
       returnKeyType="done"
       blurOnSubmit={false}
-      onSubmitEditing={() => {
-        change('');
-        onAdd(text);
-      }}
+      onSubmitEditing={submit}
     />
   );
 }
@@ -385,7 +399,8 @@ function ItemLineView({
   };
   const letGo = () => setTimeout(() => (holding.current = false), 60);
   const menuButton = (fn: () => void) => ({
-    hitSlop: 6,
+    style: styles.menuButton,
+    accessibilityRole: 'button' as const,
     onPressIn: () => (holding.current = false),
     onPress: () => {
       if (!holding.current) fn();
@@ -399,21 +414,49 @@ function ItemLineView({
       </View>
     );
   }
+  const due = item.deadline !== undefined && !item.done ? formatDeadline(item.deadline) : null;
   return (
-    <Pressable onPress={onToggle} onLongPress={hold} onPressOut={letGo} delayLongPress={350} disabled={!editable} style={styles.row}>
-      <View style={{ flexShrink: 1 }}>
-        <View
-          style={{ alignSelf: 'flex-start', maxWidth: '100%' }}
-          onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-        >
-          <Text style={[styles.itemText, item.done && { opacity: 0.75 }]} numberOfLines={1}>
-            {item.text}
-          </Text>
-          {item.done && size.w > 0 && <HandStrike seed={item.id} width={size.w} height={size.h} animate={animate} />}
+    <View>
+      <Pressable
+        onPress={onToggle}
+        onLongPress={hold}
+        onPressOut={letGo}
+        delayLongPress={350}
+        disabled={!editable}
+        style={styles.row}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: item.done }}
+        accessibilityLabel={due ? `${item.text}, due ${due}` : item.text}
+        accessibilityActions={[
+          { name: 'activate' },
+          { name: 'edit', label: 'Edit' },
+          { name: 'deadline', label: 'Deadline' },
+          { name: 'erase', label: 'Erase' },
+        ]}
+        onAccessibilityAction={(e) => {
+          const act = { activate: onToggle, edit: onEdit, deadline: onDeadline, erase: onDelete }[e.nativeEvent.actionName];
+          act?.();
+        }}
+      >
+        <View style={{ flexShrink: 1 }}>
+          <View
+            style={{ alignSelf: 'flex-start', maxWidth: '100%' }}
+            onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+          >
+            <Text style={[styles.itemText, item.done && { opacity: 0.75 }]} numberOfLines={1}>
+              {item.text}
+            </Text>
+            {item.done && size.w > 0 && <HandStrike seed={item.id} width={size.w} height={size.h} animate={animate} />}
+          </View>
         </View>
-      </View>
-      <View style={{ flex: 1 }} />
-      {menuOpen ? (
+        <View style={{ flex: 1 }} />
+        {due && (
+          <Text style={[styles.pencil, { flexShrink: 0, marginLeft: 8 }, overdue && { color: colors.danger }]} numberOfLines={1}>
+            ⏰ {due}
+          </Text>
+        )}
+      </Pressable>
+      {menuOpen && (
         <View style={styles.menu}>
           <Pressable {...menuButton(onEdit)}>
             <Text style={styles.menuText}>✎ edit</Text>
@@ -425,20 +468,16 @@ function ItemLineView({
             <Text style={[styles.menuText, { color: colors.danger }]}>✕ erase</Text>
           </Pressable>
         </View>
-      ) : (
-        item.deadline !== undefined &&
-        !item.done && (
-          <Text style={[styles.pencil, { flexShrink: 0, marginLeft: 8 }, overdue && { color: colors.danger }]} numberOfLines={1}>
-            ⏰ {formatDeadline(item.deadline)}
-          </Text>
-        )
       )}
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 6 },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
+  topButton: { paddingVertical: 6, minHeight: 45, justifyContent: 'center' },
+  // bigger to tap than it looks
+  deadline: { paddingTop: 8, marginTop: -8, paddingBottom: 16, marginBottom: -16, paddingRight: 20 },
   deskText: { fontFamily: fonts.handBold, fontSize: 26, color: '#4A2E14' },
   gone: { fontFamily: fonts.handBold, fontSize: 34, color: '#4A2E14', marginBottom: 12 },
   pad: {
@@ -467,7 +506,9 @@ const styles = StyleSheet.create({
   },
   itemText: { fontFamily: fonts.hand, fontSize: 30, lineHeight: 34, color: colors.ink },
   input: { flex: 1, minWidth: 0, padding: 0, margin: 0, height: 34, outlineWidth: 0 },
-  menu: { flexDirection: 'row', gap: 14, paddingBottom: 6 },
+  // on the next line of the page, with room for a finger around each word
+  menu: { height: LINE, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', maxWidth: 330, paddingLeft: MARGIN_X + 6, paddingRight: 12 },
+  menuButton: { height: 44, justifyContent: 'center', paddingHorizontal: 6 },
   menuText: { fontFamily: fonts.handBold, fontSize: 20, color: colors.ink },
   doneBox: { alignItems: 'center', marginTop: LINE * 0.5, gap: 6 },
   doneText: { fontFamily: fonts.handBold, fontSize: 36, color: colors.danger, transform: [{ rotate: '-3deg' }] },

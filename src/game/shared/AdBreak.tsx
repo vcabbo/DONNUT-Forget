@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Donut } from '../../components/Donut';
 import { HandBox, HandButton } from '../../components/Paper';
@@ -13,12 +13,15 @@ import { colors, fonts } from '../../lib/theme';
 export function AdBreak({ count, onDone, onCancel, onBack }: { count: number; onDone: () => void; onCancel: () => void; onBack: () => void }) {
   const [video, setVideo] = useState(1);
   const [left, setLeft] = useState(PLACEHOLDER_SECONDS);
+  const over = useRef(false);
   const total = (count - video) * PLACEHOLDER_SECONDS + left; // seconds left in all
 
   useEffect(() => {
     if (left <= 0) {
-      if (video >= count) onDone();
-      else {
+      if (video >= count) {
+        if (!over.current) onDone();
+        over.current = true; // once, however often this redraws
+      } else {
         setVideo((v) => v + 1);
         setLeft(PLACEHOLDER_SECONDS);
       }

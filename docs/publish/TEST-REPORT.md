@@ -45,6 +45,20 @@ Phone-only code (reminders, permissions, store alerts) ran with *pretend* phone 
 | Random throws through the game physics | 11,950, no problems |
 | iPhone and Android code bundles | build without errors (not installed on a phone) |
 
+## Easier to use (22 December 2026)
+
+A design review of 15 screens at iPhone size led to these changes:
+
+- **Hints:** the first throw in each style says how to throw; the "hold it for more" tip stays until you have held an item once.
+- **Nothing typed gets lost:** an item still being written is added when you leave the list. If you tap "Crumple & throw it!" first, it goes on the list and nothing is thrown.
+- **Are you sure?** "burn it" and "Give up" ask first.
+- **Easier to read and tap:** darker grey hints, white behind "burn it", and the item menu has its own line with bigger buttons.
+- **Screen readers:** tabs, checkboxes, paper colours and crossed-out items have names and states.
+- **Clearer words:** "find stores for me", "empty trash", no "(owner)" when you are alone, and new lists say when store reminders are off.
+
+Tested in a browser: 32 new checks and all earlier ones pass. Not tested: VoiceOver and the phone's own "are you sure?" box on a real iPhone.
+Item lines are still 39 points high (Apple advises 44), to stay on the ruled lines of the page.
+
 ## Levels re-tuned (22 December 2026)
 
 Measured with a simulated decent player: a good aim, but a little off in direction (about 6 px) and timing (about 0.1 s).

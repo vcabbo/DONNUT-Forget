@@ -72,7 +72,7 @@ export default function SettingsScreen() {
     <NotebookPage title="Settings" seed="settings">
       <Text style={notebook.h}>🛒 Store reminders</Text>
       <View style={notebook.row}>
-        <HandCheck seed="remind" checked={settings.storeReminders} onPress={tap(() => toggleReminders(!settings.storeReminders))} />
+        <HandCheck seed="remind" label="remind me near a grocery store" checked={settings.storeReminders} onPress={tap(() => toggleReminders(!settings.storeReminders))} />
         <Text style={[notebook.text, { flex: 1 }]}>remind me near a grocery store</Text>
       </View>
       <Text style={notebook.small}>
@@ -81,8 +81,8 @@ export default function SettingsScreen() {
 
       <View style={{ opacity: settings.storeReminders ? 1 : 0.45 }} pointerEvents={settings.storeReminders ? 'auto' : 'none'}>
         <View style={notebook.row}>
-          <HandCheck seed="auto" checked={settings.autoStores} onPress={() => updateSettings({ autoStores: !settings.autoStores })} />
-          <Text style={[notebook.text, { flex: 1 }]}>find stores by myself</Text>
+          <HandCheck seed="auto" label="find stores for me" checked={settings.autoStores} onPress={() => updateSettings({ autoStores: !settings.autoStores })} />
+          <Text style={[notebook.text, { flex: 1 }]}>find stores for me</Text>
         </View>
         <Text style={notebook.small}>Supermarkets within 3 km, from OpenStreetMap.</Text>
         {settings.autoStores && (
@@ -105,7 +105,7 @@ export default function SettingsScreen() {
             onChangeText={setPinName}
             maxLength={MAX_NAME}
             placeholder="store name…"
-            placeholderTextColor="rgba(34,52,143,0.35)"
+            placeholderTextColor={colors.hint}
             style={[notebook.text, styles.input]}
           />
           <HandButton label="pin here" onPress={tap(pinHere)} color={colors.danger} />
@@ -113,7 +113,7 @@ export default function SettingsScreen() {
         {settings.pinnedStores.map((s) => (
           <View key={s.id} style={notebook.row}>
             <Text style={[notebook.text, { flex: 1 }]}>📍 {s.name}</Text>
-            <Pressable onPress={() => removeStore(s.id)} hitSlop={8}>
+            <Pressable onPress={() => removeStore(s.id)} accessibilityLabel={`Remove ${s.name}`} style={styles.remove}>
               <Text style={[notebook.text, { color: colors.danger }]}>✕</Text>
             </Pressable>
           </View>
@@ -126,7 +126,7 @@ export default function SettingsScreen() {
       <Text style={notebook.h}>🏀 Throw style</Text>
       {THROW_STYLES.map((t) => (
         <View key={t.id} style={notebook.row}>
-          <HandCheck seed={'style' + t.id} checked={settings.throwStyle === t.id} onPress={() => updateSettings({ throwStyle: t.id })} />
+          <HandCheck role="radio" label={t.label} seed={'style' + t.id} checked={settings.throwStyle === t.id} onPress={() => updateSettings({ throwStyle: t.id })} />
           <Pressable onPress={() => updateSettings({ throwStyle: t.id })} style={{ flex: 1 }}>
             <Text style={notebook.text}>{t.label}</Text>
             <Text style={notebook.small}>{t.hint}</Text>
@@ -136,7 +136,7 @@ export default function SettingsScreen() {
 
       <Text style={notebook.h}>🔔 Sound & notifications</Text>
       <View style={notebook.row}>
-        <HandCheck seed="sound" checked={settings.sound} onPress={() => updateSettings({ sound: !settings.sound })} />
+        <HandCheck seed="sound" label="game sounds" checked={settings.sound} onPress={() => updateSettings({ sound: !settings.sound })} />
         <Text style={[notebook.text, { flex: 1 }]}>game sounds (crunch, swish…)</Text>
       </View>
       <HandButton
@@ -152,5 +152,6 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  remove: { width: 44, height: 44, marginVertical: -6, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, minWidth: 0, padding: 0, height: 36, borderBottomWidth: 1.5, borderColor: colors.inkSoft, outlineWidth: 0 },
 });

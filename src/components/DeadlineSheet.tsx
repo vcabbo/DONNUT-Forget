@@ -70,7 +70,7 @@ export function DeadlineSheet({ visible, title, value, onClose, onChange }: Prop
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <TornEdge seed="deadline" color={colors.paperWhite} />
       <View style={styles.sheet}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>

@@ -13,7 +13,8 @@ export const colors = {
   margin: '#E79C9C', // red margin lines
   // ink
   ink: '#22348F', // blue ballpoint
-  inkSoft: '#6271B4',
+  inkSoft: '#5665A8',
+  hint: '#5F6DA6', // "write something…": lighter than ink, still easy to read
   pencil: '#5B5B5B',
   surface: '#FBFAF4',
   line: '#E6DDB0',
@@ -34,6 +35,8 @@ export const fonts = {
 
 /** Paper colours a list can be written on. */
 export const listColors = ['#FCF5A5', '#FBFAF4', '#FFD8E6', '#D6EDF7', '#DFF3D6', '#FFE2C4'];
+/** Their names, for screen readers (same order). */
+export const listColorNames = ['yellow', 'white', 'pink', 'blue', 'green', 'orange'];
 
 export const LINE = 36; // distance between rule lines on a page
 

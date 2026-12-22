@@ -29,7 +29,7 @@ export default function ProfileScreen() {
             onBlur={saveName}
             style={styles.name}
             placeholder="your name"
-            placeholderTextColor="rgba(34,52,143,0.35)"
+            placeholderTextColor={colors.hint}
           />
           <Text style={notebook.small}>tap your name to change it</Text>
         </View>

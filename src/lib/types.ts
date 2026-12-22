@@ -74,6 +74,13 @@ export interface Settings {
   throwStyle: 'mix' | 'room' | 'sling';
 }
 
+/** Things the app explained already (each hint goes away once you did it yourself). */
+export interface Tips {
+  menu: boolean; // held an item to open its menu
+  room: boolean; // threw a ball in the 3D room
+  sling: boolean; // threw a ball with the slingshot
+}
+
 /** A finished list that was crumpled and thrown away. */
 export interface TrashedList {
   list: ShoppingList;
@@ -98,6 +105,7 @@ export interface AppState {
   settings: Settings;
   trash: TrashedList[];
   game: GameStats;
+  tips: Tips;
 }
 
 export const DAY = 24 * 60 * 60 * 1000;

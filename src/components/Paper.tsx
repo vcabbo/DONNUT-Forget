@@ -130,7 +130,7 @@ export function HandButton({
 }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [{ opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.96 : 1 }, { rotate: '-0.6deg' }] }, style]}>
-      <HandBox seed={label} color={color} fill={fill} strokeWidth={big ? 2.6 : 2} style={{ paddingHorizontal: big ? 22 : 14, paddingVertical: big ? 10 : 6, alignItems: 'center' }}>
+      <HandBox seed={label} color={color} fill={fill} strokeWidth={big ? 2.6 : 2} style={{ paddingHorizontal: big ? 22 : 14, paddingVertical: big ? 10 : 7, alignItems: 'center' }}>
         <Text style={{ fontFamily: fonts.handBold, fontSize: big ? 30 : 24, color }}>{label}</Text>
       </HandBox>
     </Pressable>
@@ -138,12 +138,28 @@ export function HandButton({
 }
 
 /** Checkbox drawn in pen, with a hand-made tick. */
-export function HandCheck({ seed, checked, onPress, size = 30 }: { seed: string; checked: boolean; onPress: () => void; size?: number }) {
+export function HandCheck({
+  seed,
+  checked,
+  onPress,
+  label,
+  role = 'checkbox',
+  size = 30,
+}: {
+  seed: string;
+  checked: boolean;
+  onPress: () => void;
+  /** For screen readers. */
+  label: string;
+  /** 'radio' when only one of a group can be picked. */
+  role?: 'checkbox' | 'radio';
+  size?: number;
+}) {
   const rnd = seeded(seed + 'tick');
   const s = size;
   const tick = wobblyLine(seed + 't1', s * 0.18, s * 0.5, s * 0.42, s * 0.78, 0.6) + ' ' + wobblyLine(seed + 't2', s * 0.42, s * 0.78, s * (0.88 + range(rnd, 0, 0.12)), s * range(rnd, 0.02, 0.14), 0.8);
   return (
-    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked }}>
+    <Pressable onPress={onPress} hitSlop={10} accessibilityRole={role} accessibilityLabel={label} accessibilityState={{ checked }}>
       <Svg width={s} height={s} style={{ overflow: 'visible' }}>
         <Path d={wobblyRect(seed, s, s, 3)} stroke={colors.ink} strokeWidth={2} fill="none" strokeLinecap="round" />
         {checked && <Path d={tick} stroke={colors.ink} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />}

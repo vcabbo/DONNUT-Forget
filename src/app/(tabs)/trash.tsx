@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { FlatList, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, Alert } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CrumpledPage } from '../../components/CrumpledPage';
 import { Desk, HandButton } from '../../components/Paper';
+import { confirm } from '../../lib/confirm';
 import { seeded, range } from '../../lib/random';
 import { useStore } from '../../lib/store';
 import { fonts } from '../../lib/theme';
@@ -14,10 +15,7 @@ export default function TrashScreen() {
   const cardW = (width - 18 * 2 - 16) / 2;
 
   const askEmpty = () => {
-    const msg = 'All old lists will be gone for good.';
-    if (Platform.OS === 'web') {
-      if (globalThis.confirm?.(msg)) emptyTrash();
-    } else Alert.alert('Empty the trash?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Empty', style: 'destructive', onPress: emptyTrash }]);
+    confirm('Empty the trash?', 'All old lists will be gone for good.', 'Empty', emptyTrash);
   };
 
   return (
@@ -25,7 +23,7 @@ export default function TrashScreen() {
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={styles.header}>
           <Text style={styles.title}>Trash</Text>
-          {state.trash.length > 0 && <HandButton label="empty" onPress={askEmpty} color="#4A2E14" />}
+          {state.trash.length > 0 && <HandButton label="empty trash" onPress={askEmpty} color="#4A2E14" />}
         </View>
         <Text style={styles.stats}>
           🔥 {state.game.streak} streak · best {state.game.best} · 🏀 {state.game.swishes} swish{state.game.swishes === 1 ? '' : 'es'}
@@ -42,7 +40,7 @@ export default function TrashScreen() {
           renderItem={({ item }) => {
             const rot = range(seeded(item.list.id), -4, 4);
             return (
-              <Pressable onPress={() => router.push(`/trash/${item.list.id}`)} style={{ width: cardW, transform: [{ rotate: `${rot}deg` }] }}>
+              <Pressable accessibilityLabel={`${item.list.name}, ${item.hit ? 'in the bin' : 'picked up'}`} onPress={() => router.push(`/trash/${item.list.id}`)} style={{ width: cardW, transform: [{ rotate: `${rot}deg` }] }}>
                 <View style={styles.shadow}>
                   <CrumpledPage list={item.list} width={cardW} />
                 </View>

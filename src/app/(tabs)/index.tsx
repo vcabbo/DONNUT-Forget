@@ -31,7 +31,7 @@ export default function Home() {
             <Text style={[styles.brand2, brandSize, { marginLeft: 18 * fit }]} numberOfLines={1}>Forget</Text>
           </View>
           <HandBox seed="homestreak" fill="#FFF3C4" style={styles.streak}>
-            <Text style={styles.streakText}>🔥 {state.game.streak}</Text>
+            <Text style={styles.streakText} accessibilityLabel={`streak ${state.game.streak}`}>🔥 {state.game.streak}</Text>
           </HandBox>
           <Pressable onPress={() => setCreating(true)} accessibilityLabel="New list" style={({ pressed }) => [styles.plus, pressed && { transform: [{ scale: 0.92 }] }]}>
             <Svg width={58} height={58}>

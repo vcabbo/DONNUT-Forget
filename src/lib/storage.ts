@@ -17,6 +17,7 @@ export function initialState(): AppState {
     lists: [],
     trash: [],
     game: { streak: 0, best: 0, throws: 0, hits: 0, swishes: 0, rounds: 0 },
+    tips: { menu: false, room: false, sling: false },
     settings: {
       sound: true,
       storeReminders: false,
@@ -121,7 +122,9 @@ export function readState(parsed: Raw): AppState {
       swish: bool(t.swish, false),
       tries: Math.max(1, count(t.tries)),
     }));
-  return { profile, lists: objs(parsed.lists).map((l) => readList(l, me, now)), settings, trash, game };
+  const t = isObj(parsed.tips) ? parsed.tips : {};
+  const tips = { menu: bool(t.menu, false), room: bool(t.room, false), sling: bool(t.sling, false) };
+  return { profile, lists: objs(parsed.lists).map((l) => readList(l, me, now)), settings, trash, game, tips };
 }
 
 /** Is a whole part of the saved data (or one of its lists) unusable? Then a copy of the original is kept. */

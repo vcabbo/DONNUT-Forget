@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { MAX_NAME } from '../lib/store';
-import { colors, fonts, LINE, listColors } from '../lib/theme';
+import { MAX_NAME, useStore } from '../lib/store';
+import { colors, fonts, LINE, listColorNames, listColors } from '../lib/theme';
 import { HandButton, HandCheck, HandCircle, RuledLines, TornEdge } from './Paper';
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
 
 /** A fresh page torn off the pad. */
 export function NewListSheet({ visible, onClose, onCreate, defaultColor }: Props) {
+  const { settings } = useStore().state;
   const [name, setName] = useState('');
   const [grocery, setGrocery] = useState(true);
   const [color, setColor] = useState(defaultColor);
@@ -29,7 +30,7 @@ export function NewListSheet({ visible, onClose, onCreate, defaultColor }: Props
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
         <TornEdge seed="newlist" color={color} />
         <View style={[styles.sheet, { backgroundColor: color }]}>
           <RuledLines top={LINE * 1.6} marginX={40} />
@@ -40,24 +41,24 @@ export function NewListSheet({ visible, onClose, onCreate, defaultColor }: Props
             onChangeText={setName}
             maxLength={MAX_NAME}
             placeholder="write a name…"
-            placeholderTextColor="rgba(34,52,143,0.35)"
+            placeholderTextColor={colors.hint}
             style={styles.input}
             returnKeyType="done"
             onSubmitEditing={submit}
           />
           <View style={styles.row}>
-            <HandCheck seed="grocery" checked={grocery} onPress={() => setGrocery(!grocery)} />
+            <HandCheck seed="grocery" label="grocery list" checked={grocery} onPress={() => setGrocery(!grocery)} />
             <Pressable onPress={() => setGrocery(!grocery)} style={{ flex: 1 }}>
               <Text style={styles.label}>🛒 grocery list</Text>
-              <Text style={styles.small}>reminds you near a store</Text>
+              <Text style={styles.small}>{settings.storeReminders ? 'reminds you near a store' : 'can remind you near a store: turn it on in Settings'}</Text>
             </Pressable>
           </View>
-          <View style={[styles.row, { gap: 12 }]}>
+          <View style={[styles.row, { gap: 6 }]}>
             <Text style={styles.label}>paper:</Text>
-            {listColors.map((c) => (
-              <Pressable key={c} onPress={() => setColor(c)} style={styles.swatchWrap} accessibilityLabel={`paper ${c}`}>
+            {listColors.map((c, i) => (
+              <Pressable key={c} onPress={() => setColor(c)} style={styles.swatchWrap} accessibilityLabel={`${listColorNames[i]} paper`} accessibilityState={{ selected: c === color }}>
                 <View style={[styles.swatch, { backgroundColor: c }]} />
-                {c === color && <HandCircle seed={'sw' + c} size={40} color={colors.ink} />}
+                {c === color && <HandCircle seed={'sw' + c} size={44} color={colors.ink} />}
               </Pressable>
             ))}
           </View>
@@ -76,6 +77,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10, flexWrap: 'wrap' },
   label: { fontFamily: fonts.hand, fontSize: 26, color: colors.ink },
   small: { fontFamily: fonts.print, fontSize: 14, color: colors.pencil },
-  swatchWrap: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  swatch: { width: 26, height: 30, borderWidth: 1, borderColor: 'rgba(0,0,0,0.15)', transform: [{ rotate: '-4deg' }] },
+  swatchWrap: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  swatch: { width: 26, height: 30, borderWidth: 1, borderColor: 'rgba(0,0,0,0.4)', transform: [{ rotate: '-4deg' }] },
 });

@@ -32,10 +32,10 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="settings" options={{ tabBarIcon: ({ focused }) => <TabIcon name="s" focused={focused}><GearIcon color={c(focused)} /></TabIcon> }} />
-      <Tabs.Screen name="index" options={{ tabBarIcon: ({ focused }) => <TabIcon name="h" focused={focused}><HomeIcon color={c(focused)} size={30} /></TabIcon> }} />
-      <Tabs.Screen name="trash" options={{ tabBarIcon: ({ focused }) => <TabIcon name="t" focused={focused}><TrashIcon color={c(focused)} size={26} /></TabIcon> }} />
-      <Tabs.Screen name="profile" options={{ tabBarIcon: ({ focused }) => <TabIcon name="p" focused={focused}><PersonIcon color={c(focused)} /></TabIcon> }} />
+      <Tabs.Screen name="settings" options={{ tabBarAccessibilityLabel: 'Settings', tabBarIcon: ({ focused }) => <TabIcon name="s" focused={focused}><GearIcon color={c(focused)} /></TabIcon> }} />
+      <Tabs.Screen name="index" options={{ tabBarAccessibilityLabel: 'Lists', tabBarIcon: ({ focused }) => <TabIcon name="h" focused={focused}><HomeIcon color={c(focused)} size={30} /></TabIcon> }} />
+      <Tabs.Screen name="trash" options={{ tabBarAccessibilityLabel: 'Trash', tabBarIcon: ({ focused }) => <TabIcon name="t" focused={focused}><TrashIcon color={c(focused)} size={26} /></TabIcon> }} />
+      <Tabs.Screen name="profile" options={{ tabBarAccessibilityLabel: 'Me', tabBarIcon: ({ focused }) => <TabIcon name="p" focused={focused}><PersonIcon color={c(focused)} /></TabIcon> }} />
     </Tabs>
   );
 }

@@ -23,6 +23,7 @@ import { BALL_R } from '../../game/shared/ball';
 import { crumpleFrame, makeMesh } from '../../game/shared/crumple';
 import { MeshView } from '../../game/shared/MeshView';
 import { retryCost, retrySeconds } from '../../lib/ads';
+import { confirm } from '../../lib/confirm';
 import { goBack } from '../../lib/nav';
 import { buzz, play } from '../../lib/sfx';
 import { canEdit, myRole, useStore } from '../../lib/store';
@@ -174,6 +175,7 @@ function Game({ list }: { list: ShoppingList }) {
 
   const onLaunch = () => {
     updateToss({ launched: tossRef.current.launched + 1 });
+    store.tipDone(arena.id);
     go('flying');
   };
 
@@ -187,6 +189,11 @@ function Game({ list }: { list: ShoppingList }) {
     record(false, false);
     go('lost');
   };
+  const askGiveUp = () =>
+    confirm('Give up?', streak > 0 ? `You lose your 🔥 ${streak} streak and the list goes to the trash.` : 'The list goes to the trash.', 'Give up', () => {
+      // the break may have ended while the question was open: then you already have your next throw
+      if (tossRef.current.launched > tossRef.current.paidFor) giveUp();
+    });
   const done = () => router.dismissTo('/');
 
   // auto-continue after the celebration
@@ -270,6 +277,16 @@ function Game({ list }: { list: ShoppingList }) {
         </View>
       )}
 
+      {/* first throw in this style: say how */}
+      {phase === 'aim' && !store.state.tips[arena.id] && (
+        <View pointerEvents="none" style={[styles.center, { top: insets.top + 88 }]}>
+          <HandBox seed={'how' + arena.id} fill={colors.paperWhite} style={styles.how}>
+            <Text style={styles.howText}>{arena.id === 'room' ? 'Drag the paper ball down, then let go!' : 'Pull the ball back, then let go!'}</Text>
+            <Text style={styles.sub}>{arena.id === 'room' ? 'further = harder · sideways = aim' : 'further = harder · the dots show the way'}</Text>
+          </HandBox>
+        </View>
+      )}
+
       {phase === 'hit' && (
         <View pointerEvents="box-none" style={[styles.center, { top: H * 0.14 }]}>
           <Text style={styles.hitText}>{shot === 'swish' ? 'SWISH! 🏀' : shot === 'trick' ? 'Trick shot! ✨' : 'In the bin!'}</Text>
@@ -291,7 +308,7 @@ function Game({ list }: { list: ShoppingList }) {
                 </Text>
                 <Text style={styles.small}>{misses < 3 ? `${3 - misses} more chance${3 - misses > 1 ? 's' : ''} after this` : 'last chance!'}</Text>
                 <HandButton label={`⏳ Wait ${retrySeconds(cost)}s & retry`} big onPress={() => go('ads')} style={{ marginTop: 8 }} />
-                <HandButton label="Give up" onPress={giveUp} color={colors.inkSoft} />
+                <HandButton label="Give up" onPress={askGiveUp} color={colors.inkSoft} />
               </>
             ) : (
               <>
@@ -313,7 +330,7 @@ function Game({ list }: { list: ShoppingList }) {
         </View>
       )}
 
-      {phase === 'ads' && cost !== null && <AdBreak count={cost} onDone={backToHand} onCancel={giveUp} onBack={() => go('miss')} />}
+      {phase === 'ads' && cost !== null && <AdBreak count={cost} onDone={backToHand} onCancel={askGiveUp} onBack={() => go('miss')} />}
     </View>
   );
 }
@@ -334,6 +351,8 @@ const styles = StyleSheet.create({
   missText: { fontFamily: fonts.handBold, fontSize: 46, color: colors.danger },
   sub: { fontFamily: fonts.print, fontSize: 20, color: colors.ink, textAlign: 'center' },
   small: { fontFamily: fonts.print, fontSize: 15, color: colors.inkSoft },
+  how: { paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center', maxWidth: 360 },
+  howText: { fontFamily: fonts.handBold, fontSize: 26, color: colors.ink, textAlign: 'center' },
   card: { padding: 22, alignItems: 'center', gap: 8, width: '100%', maxWidth: 360 },
   big: { fontFamily: fonts.handBold, fontSize: 36, color: colors.ink, marginBottom: 12 },
 });

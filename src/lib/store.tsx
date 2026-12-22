@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Alert, Platform } from 'react-native';
 import { cancel, scheduleAt } from './notifications';
 import { initialState, loadState, saveState, uid } from './storage';
-import { AppState, Item, Role, Settings, ShoppingList, Store, TossProgress } from './types';
+import { AppState, Item, Role, Settings, ShoppingList, Store, Tips, TossProgress } from './types';
 import { listColors } from './theme';
 
 type Ctx = ReturnType<typeof useProvideStore>;
@@ -232,6 +232,11 @@ function useProvideStore() {
 
       updateSettings(patch: Partial<Settings>) {
         mutate((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+      },
+
+      /** The person did it themselves: that hint isn't needed any more. */
+      tipDone(tip: keyof Tips) {
+        mutate((s) => (s.tips[tip] ? s : { ...s, tips: { ...s.tips, [tip]: true } }));
       },
 
       pinStore(store: Omit<Store, 'id' | 'source'>) {

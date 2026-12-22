@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CrumpledPage } from '../../components/CrumpledPage';
 import { Desk, HandButton } from '../../components/Paper';
+import { confirm } from '../../lib/confirm';
 import { goBack } from '../../lib/nav';
 import { useStore } from '../../lib/store';
 import { colors, fonts } from '../../lib/theme';
@@ -36,6 +37,7 @@ export default function TrashedListScreen() {
                 <HandButton
                   label="↺ use again"
                   big
+                  fill={colors.paperWhite}
                   onPress={() => {
                     reuseFromTrash(t.list.id);
                     router.dismissTo(`/list/${t.list.id}`);
@@ -45,10 +47,13 @@ export default function TrashedListScreen() {
                   label="burn it"
                   big
                   color={colors.danger}
-                  onPress={() => {
-                    deleteFromTrash(t.list.id);
-                    goBack('/trash');
-                  }}
+                  fill={colors.paperWhite}
+                  onPress={() =>
+                    confirm('Burn it?', `"${t.list.name}" will be gone for good.`, 'Burn it', () => {
+                      deleteFromTrash(t.list.id);
+                      goBack('/trash');
+                    })
+                  }
                 />
               </View>
             </>
