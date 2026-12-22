@@ -45,6 +45,24 @@ Phone-only code (reminders, permissions, store alerts) ran with *pretend* phone 
 | Random throws through the game physics | 11,950, no problems |
 | iPhone and Android code bundles | build without errors (not installed on a phone) |
 
+## Levels re-tuned (22 December 2026)
+
+Measured with a simulated decent player: a good aim, but a little off in direction (about 6 px) and timing (about 0.1 s).
+
+| Level | 3D room, chance per throw | Slingshot, before → now |
+|---|---|---|
+| 1 / 2 / 3 | 96 / 79 / 75 % | 72 / 60 / 50 % (not changed) |
+| 4 | 70 % | 38 → 49 % |
+| 5 | 69 % | 66 → 63 % |
+| 6 | 47 → 55 % | 32 → 50 % |
+| 7 | 55 % | 29 → 60 % (could not be won about half the time; now always possible) |
+| 8 | 56 % | 28 → 57 % |
+| 9 | 58 % | 62 → 53 % |
+| 10 (boss) | 41 → 48 % | 54 → 45 % |
+| 11–15 (repeats) | 31–58 → 40–60 % | 4–69 → 40–59 % (level 13 was 4 %) |
+
+Every changed level up to 15 was won in the browser with a real drag, and 15,938 random throws over levels 1–20 found no problems.
+
 ---
 
 # Before store submission (December 2026)
@@ -57,7 +75,7 @@ Phone-only code (reminders, permissions, store alerts) ran with *pretend* phone 
 | ESLint (Expo config) | ✅ 0 errors (33 warnings, all from React Compiler-only rules; the compiler is not used) |
 | Native project generation (`expo prebuild`, iOS + Android) | ✅ builds the native projects; checked icons, splash, permissions, Info.plist, privacy manifest |
 | Physics fuzz: 400 random shots × 15 levels × 2 styles, each run 3× (240 Hz, 60 fps, 30 fps) | ✅ 11,950 shots: no NaN, no endless flight, no tunneling through walls/bins, no false hits, no ball escaping |
-| Solvability: 6,400 aimed shots per level per style, at 4 moments | ✅ every level can be won (some later levels are easier than earlier ones; the slingshot "Elevator" can't be won during part of the lift's ride, wait for it) |
+| Solvability: 6,400 aimed shots per level per style, at 4 moments | ✅ every level can be won (difficulty was re-tuned later, see above) |
 | Browser end-to-end (web build, real taps and drags) | ✅ 35 / 35 |
 | One real aimed throw per level, both styles (browser) | ✅ every level without moving parts went in. Moving levels depend on when you let go, as designed |
 | Store screenshots captured from the real app | ✅ iPhone 6.9" + Android |

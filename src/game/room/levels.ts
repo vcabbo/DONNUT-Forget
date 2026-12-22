@@ -135,7 +135,7 @@ export const LEVELS: LevelDef[] = [
     name: 'Bookshelf',
     binHidden: true,
     room: room('#F4EFE4', '#D9C7A6'),
-    bin: { x: 95, z: 645, baseY: 0, r: 24, h: BIN_H },
+    bin: { x: 95, z: 645, baseY: 0, r: 27, h: BIN_H },
     boxes: [
       // slanted shelf on the back wall: land on it, roll off into the bin
       { id: 'shelf', kind: 'shelf', c: { x: 15, y: 118, z: 645 }, half: { x: 62, y: 3, z: 28 }, tilt: -0.2, color: '#B07D4F' },
@@ -207,7 +207,7 @@ export const LEVELS: LevelDef[] = [
     n: 10,
     name: 'The boss',
     room: room('#F6EBDD', '#D2BE9C'),
-    bin: { x: 0, z: 600, baseY: 80, r: 22, h: BIN_H, move: { axis: 'x', amp: 32, period: 2.8 } },
+    bin: { x: 0, z: 600, baseY: 80, r: 24, h: BIN_H, move: { axis: 'x', amp: 30, period: 3.2 } },
     boxes: [
       { id: 'cabinet', kind: 'cabinet', c: { x: 0, y: 40, z: 600 }, half: { x: 62, y: 40, z: 40 }, color: '#B07D4F' },
       {
@@ -216,7 +216,7 @@ export const LEVELS: LevelDef[] = [
         c: { x: 0, y: 115, z: 420 },
         half: { x: 52, y: 4, z: 24 },
         color: '#8FB8DE',
-        move: { axis: 'y', amp: 55, period: 2.2 },
+        move: { axis: 'y', amp: 50, period: 2.6 },
       },
     ],
     fans: [{ side: 'left', z1: 180, z2: 660, yTop: 400, ax: 260, pulse: 3.3 }],
@@ -234,7 +234,7 @@ export function levelFor(streak: number): LevelDef {
   if (s < LEVELS.length) return LEVELS[s];
   const extra = s - LEVELS.length + 1; // 1, 2, 3…
   const base = LEVELS[5 + (s % 5)]; // remix rooms 6–10
-  const faster = Math.max(0.55, 1 - 0.06 * extra);
+  const faster = Math.max(0.7, 1 - 0.04 * extra);
   const speedUp = (m?: Motion): Motion | undefined => (m ? { ...m, period: m.period * faster } : undefined);
   return {
     ...base,
@@ -242,7 +242,7 @@ export function levelFor(streak: number): LevelDef {
     name: base.name + ' +' + extra,
     bin: {
       ...base.bin,
-      r: Math.max(20, base.bin.r - Math.min(3, extra)),
+      r: Math.max(21, base.bin.r - Math.min(2, extra)),
       move: speedUp(base.bin.move) ?? (extra >= 2 ? { axis: 'x', amp: 22 + 3 * Math.min(extra, 6), period: 3 * faster } : undefined),
     },
     boxes: base.boxes.map((b) => ({ ...b, move: speedUp(b.move) })),

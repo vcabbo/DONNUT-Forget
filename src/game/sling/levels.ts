@@ -83,15 +83,15 @@ export const SLING_LEVELS: SlingLevel[] = [
     name: 'Springboard',
     tint: '#FDF1F5',
     // the bin is too high to reach: bounce off the springboard
-    bin: { x: 352, floorY: 400, ...BIN, topW: 84, botW: 64 },
-    walls: [shelf(304, 400, 404), { a: { x: 160, y: F - 8 }, b: { x: 300, y: F - 8 }, bounce: 1.5 }],
+    bin: { x: 344, floorY: 420, ...BIN, topW: 100, botW: 78 },
+    walls: [shelf(290, 398, 424), { a: { x: 145, y: F - 8 }, b: { x: 290, y: F - 8 }, bounce: 1.5 }],
   }),
   level({
     n: 5,
     name: 'Headwind',
     tint: '#F0F7F2',
-    bin: { x: 320, floorY: F, ...BIN },
-    fans: [{ x: 140, y: 60, w: 130, h: 630, ax: -1150, ay: 0 }],
+    bin: { x: 325, floorY: F, ...BIN, topW: 62, botW: 48 },
+    fans: [{ x: 140, y: 60, w: 130, h: 630, ax: -1250, ay: 0 }],
   }),
   level({
     n: 6,
@@ -99,24 +99,24 @@ export const SLING_LEVELS: SlingLevel[] = [
     tint: '#FFF8E6',
     bin: { x: 330, floorY: F, ...BIN },
     bumpers: [
-      { c: { x: 200, y: 430 }, r: 26, kick: 420 },
-      { c: { x: 265, y: 330 }, r: 22, kick: 420 },
-      { c: { x: 250, y: 560 }, r: 24, kick: 420 },
+      { c: { x: 190, y: 435 }, r: 25, kick: 380 },
+      { c: { x: 264, y: 312 }, r: 21, kick: 380 },
+      { c: { x: 242, y: 570 }, r: 23, kick: 380 },
     ],
   }),
   level({
     n: 7,
     name: 'Elevator',
     tint: '#F5F1FA',
-    bin: { x: 330, floorY: 470, ...BIN, move: { axis: 'y', amp: 120, period: 3.4 } },
-    walls: [{ ...shelf(275, 385, 474), move: { axis: 'y', amp: 120, period: 3.4 } }],
+    bin: { x: 330, floorY: 560, ...BIN, move: { axis: 'y', amp: 75, period: 3.8 } },
+    walls: [{ ...shelf(275, 385, 564), move: { axis: 'y', amp: 75, period: 3.8 } }],
   }),
   level({
     n: 8,
     name: 'Spinner',
     tint: '#EEF5FB',
-    bin: { x: 320, floorY: F, ...BIN },
-    walls: [{ a: { x: 275, y: 572 }, b: { x: 365, y: 572 }, spin: 3.2 }],
+    bin: { x: 320, floorY: F, ...BIN, topW: 72, botW: 56 },
+    walls: [{ a: { x: 245, y: 520 }, b: { x: 315, y: 520 }, spin: 2.6 }],
   }),
   level({
     n: 9,
@@ -129,13 +129,13 @@ export const SLING_LEVELS: SlingLevel[] = [
       { a: { x: 396, y: 540 }, b: { x: 396, y: F } },
       shelf(270, 396, 540),
     ],
-    portals: [{ a: { x: 190, y: 430 }, b: { x: 333, y: 578 }, r: 30 }],
+    portals: [{ a: { x: 190, y: 430 }, b: { x: 333, y: 578 }, r: 22 }],
   }),
   level({
     n: 10,
     name: 'The boss',
     tint: '#FBEFE6',
-    bin: { x: 315, floorY: F, ...BIN, topW: 54, botW: 42, move: { axis: 'x', amp: 45, period: 2.8 } },
+    bin: { x: 315, floorY: F, ...BIN, topW: 50, botW: 39, move: { axis: 'x', amp: 55, period: 2.6 } },
     walls: [{ a: { x: 185, y: 470 }, b: { x: 275, y: 470 }, spin: -2.6 }],
     bumpers: [{ c: { x: 240, y: 300 }, r: 22, kick: 400, move: { axis: 'x', amp: 50, period: 2.2 } }],
     fans: [{ x: 120, y: 60, w: 170, h: 630, ax: -520, ay: 0, pulse: 3 }],
@@ -148,9 +148,9 @@ export function slingLevelFor(streak: number): SlingLevel {
   if (s < SLING_LEVELS.length) return SLING_LEVELS[s];
   const extra = s - SLING_LEVELS.length + 1;
   const base = SLING_LEVELS[5 + (s % 5)];
-  const faster = Math.max(0.55, 1 - 0.06 * extra);
+  const faster = Math.max(0.7, 1 - 0.04 * extra);
   const speedUp = (m?: Motion): Motion | undefined => (m ? { ...m, period: m.period * faster } : undefined);
-  const shrink = Math.min(10, extra * 2);
+  const shrink = Math.min(6, extra);
   return {
     ...base,
     n: s + 1,
