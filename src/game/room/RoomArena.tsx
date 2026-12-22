@@ -178,6 +178,14 @@ function RoomView3D({ streak, W, H, active, canAim, resetKey, ball, font, binTop
             });
           } else aimPts.value = [];
         },
+        // the system took the touch away (a call, a gesture): put the ball back, throw nothing
+        onPanResponderTerminate: () => {
+          pull.current = { dx: 0, dy: 0 };
+          aimPts.value = [];
+          if (!canAimRef.current) return;
+          bx.value = withTiming(start.x, { duration: 150 });
+          by.value = withTiming(start.y, { duration: 150 });
+        },
         onPanResponderRelease: () => {
           if (!canAimRef.current) return;
           const { dx, dy } = pull.current;

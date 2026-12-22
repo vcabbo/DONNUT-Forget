@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Platform } from 'react-native';
 import { cancel, scheduleAt } from './notifications';
 import { initialState, loadState, saveState, uid } from './storage';
 import { AppState, Item, Role, Settings, ShoppingList, Store, TossProgress } from './types';
@@ -13,6 +14,23 @@ export function myRole(list: ShoppingList, userId: string): Role {
 export const canEdit = (role: Role) => role === 'owner' || role === 'editor';
 export const MAX_NAME = 40;
 export const MAX_ITEM = 80;
+
+/** Trim and shorten text, without cutting an emoji in half. */
+const clip = (text: string, max: number) => {
+  const t = text.trim().slice(0, max);
+  return /[\uD800-\uDBFF]$/.test(t) ? t.slice(0, -1) : t;
+};
+
+let warned = false;
+/** Saving failed (usually: the phone is full). Say so once, instead of losing changes in silence. */
+function warnNotSaved() {
+  if (warned) return;
+  warned = true;
+  const title = 'Not saved!';
+  const msg = 'Your last change could not be saved. Your phone may be full: free up some space, then change something in the app to save again.';
+  if (Platform.OS === 'web') globalThis.alert?.(`${title}\n${msg}`);
+  else Alert.alert(title, msg);
+}
 
 /** Change one list (bumps its version). */
 const touchList = (s: AppState, listId: string, fn: (l: ShoppingList) => ShoppingList): AppState => ({
@@ -48,7 +66,7 @@ function useProvideStore() {
       while (q.next) {
         const snapshot = q.next;
         q.next = null;
-        await saveState(snapshot).catch(() => {});
+        await saveState(snapshot).catch(warnNotSaved);
       }
       q.busy = false;
     })();
@@ -85,14 +103,14 @@ function useProvideStore() {
 
   const getList = (id: string) => ref.current.lists.find((l) => l.id === id);
 
-  const actions = useMemo(
-    () => ({
+  const actions = useMemo(() => {
+    const a = {
       createList(name: string, isGrocery: boolean, color?: string) {
         const now = Date.now();
         const { profile, lists } = ref.current;
         const list: ShoppingList = {
           id: uid(),
-          name: name.trim().slice(0, MAX_NAME) || 'New list',
+          name: clip(name, MAX_NAME) || 'New list',
           color: color ?? listColors[lists.length % listColors.length],
           isGrocery,
           members: [{ id: profile.id, name: profile.name, role: 'owner' }],
@@ -107,8 +125,10 @@ function useProvideStore() {
 
       updateList(listId: string, patch: Partial<Pick<ShoppingList, 'name' | 'color' | 'isGrocery'>>) {
         const p = { ...patch };
-        if (p.name !== undefined) p.name = p.name.trim().slice(0, MAX_NAME) || getList(listId)?.name || 'New list';
+        if (p.name !== undefined) p.name = clip(p.name, MAX_NAME) || getList(listId)?.name || 'New list';
+        const list = getList(listId);
         mutate((s) => touchList(s, listId, (l) => ({ ...l, ...p })));
+        if (list?.notificationId && p.name !== undefined && p.name !== list.name) a.setListDeadline(listId, list.deadline); // same for the reminder
       },
 
       deleteList(listId: string) {
@@ -134,7 +154,7 @@ function useProvideStore() {
       },
 
       addItem(listId: string, text: string) {
-        const t = text.trim().slice(0, MAX_ITEM);
+        const t = clip(text, MAX_ITEM);
         if (!t) return;
         const now = Date.now();
         const item: Item = { id: uid(), text: t, done: false, createdAt: now, updatedAt: now, updatedBy: ref.current.profile.id };
@@ -142,9 +162,11 @@ function useProvideStore() {
       },
 
       renameItem(listId: string, itemId: string, text: string) {
-        const t = text.trim().slice(0, MAX_ITEM);
-        if (!t) return;
+        const t = clip(text, MAX_ITEM);
+        const item = getList(listId)?.items.find((i) => i.id === itemId);
+        if (!t || !item || item.text === t) return;
         mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, text: t })));
+        if (item.notificationId) a.setItemDeadline(listId, itemId, item.deadline); // the reminder says the new text
       },
 
       /** Cross out / un-cross an item. Returns true when every item of the list is now crossed out. */
@@ -194,8 +216,9 @@ function useProvideStore() {
         mutate((s) => touchItem(s, listId, itemId, (i) => ({ ...i, notificationId })));
       },
 
-      setProfileName(name: string) {
-        const n = name.trim() || 'Me';
+      setProfileName(name: string): string {
+        const n = clip(name, MAX_NAME) || 'Me';
+        if (n === ref.current.profile.name) return n;
         mutate((s) => ({
           ...s,
           profile: { ...s.profile, name: n },
@@ -204,6 +227,7 @@ function useProvideStore() {
             members: l.members.map((m) => (m.id === s.profile.id ? { ...m, name: n } : m)),
           })),
         }));
+        return n;
       },
 
       updateSettings(patch: Partial<Settings>) {
@@ -213,7 +237,7 @@ function useProvideStore() {
       pinStore(store: Omit<Store, 'id' | 'source'>) {
         mutate((s) => ({
           ...s,
-          settings: { ...s.settings, pinnedStores: [...s.settings.pinnedStores, { ...store, id: uid(), source: 'pinned' }] },
+          settings: { ...s.settings, pinnedStores: [...s.settings.pinnedStores, { ...store, name: clip(store.name, MAX_NAME), id: uid(), source: 'pinned' }] },
         }));
       },
 
@@ -289,9 +313,9 @@ function useProvideStore() {
         ref.current = s;
         setState(s);
       },
-    }),
-    [mutate],
-  );
+    };
+    return a;
+  }, [mutate]);
 
   return { state, loaded, getList, ...actions };
 }

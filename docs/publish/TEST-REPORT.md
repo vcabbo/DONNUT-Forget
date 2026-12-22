@@ -1,4 +1,53 @@
-# 🧪 Hard test before store submission (December 2026)
+# 🧪 Test reports
+
+# Full app test, 22 December 2026
+
+Every screen and button, with test data, in the web build of the app on 6 screen sizes (320×568 to 768×1024) with real touches.
+Phone-only code (reminders, permissions, store alerts) ran with *pretend* phone services. **Nothing here ran on a real phone.**
+
+## Problems found, worst first (all fixed)
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | **Lost data:** if the phone failed to read the saved lists even once, the app started empty and the next change overwrote everything | It tries again; if reading still fails, new changes are kept apart and merged at the next start |
+| 2 | **Lost data:** damaged saved data was replaced by an empty app | A copy of the original is kept; everything still readable is used |
+| 3 | **Lost data:** holding an item in the browser version could press "erase" on letting go (the menu opened under the finger) | The menu only listens after the finger is up |
+| 4 | **Crash:** one damaged list, item or trash entry stopped whole screens from opening | Repaired while loading |
+| 5 | **Two games at once:** crossing out the last item and quickly tapping "Crumple & throw it!" opened two games on top of each other | Only one opens |
+| 6 | Edits were lost when you pressed the phone's Back button, or crossed out another item, while editing | Edits are saved |
+| 7 | Android: the keyboard could cover the new-list sheet and the writing line (found by reading the code) | The page moves up |
+| 8 | Reminders kept the old name after renaming an item or list | The reminder is updated |
+| 9 | "Notifications are off" stayed, and reminders stayed off, after turning them on in the phone settings until the app was restarted | Checked again each time |
+| 10 | If saving failed (phone full), nothing told you | One clear message |
+| 11 | The game started while you were still writing or editing something in the list | It waits |
+| 12 | The phone's Back button during the retry break gave up your streak | It goes back to "Missed!"; only "Give up" gives up |
+| 13 | An interrupted drag left the ball and dots stuck; the next tap could throw | The ball goes back, nothing is thrown |
+| 14 | The title broke into pieces on small phones, or with a long streak | It shrinks to fit |
+| 15 | Long item names ran over their deadline | Shortened with "…" |
+| 16 | Typing was slow in very long lists (200 items: about 175 ms per letter on a slowed-down processor) | About 40–55 ms |
+| 17 | Trash showed blank pages with many thrown lists (browser version) | All pages are drawn; fewer are kept in memory |
+| 18 | Tapping "pin here" / "find stores" repeatedly did the work repeatedly; error texts were technical | One at a time; clear messages |
+| 19 | Back buttons did nothing after reloading a page | They go to a safe screen |
+| 20 | No length limit on your name, list names cut an emoji in half, blank name field didn't show "Me", the notification message appeared off screen | Fixed |
+
+## Results after the fixes
+
+| Test | Result |
+|---|---|
+| Every screen, button, wrong/empty input, reopening | 73 / 73 |
+| Old, damaged and unreadable saved data; full storage; double games | 31 / 31 |
+| Screen sizes | 72 / 72 |
+| Touch: taps, tiny drags, interrupted drags, two fingers, Back while things run | 17 / 17 |
+| Holding an item at every position, 4 widths | 4 / 4 |
+| Store lookup answers, missing fonts | 10 / 10 |
+| Reminders, permissions, store alerts (pretend phone) | 29 / 29 |
+| Earlier game and list checks | 35 / 35 |
+| Random throws through the game physics | 11,950, no problems |
+| iPhone and Android code bundles | build without errors (not installed on a phone) |
+
+---
+
+# Before store submission (December 2026)
 
 ## What was tested
 
@@ -8,7 +57,7 @@
 | ESLint (Expo config) | ✅ 0 errors (33 warnings, all from React Compiler-only rules; the compiler is not used) |
 | Native project generation (`expo prebuild`, iOS + Android) | ✅ builds the native projects; checked icons, splash, permissions, Info.plist, privacy manifest |
 | Physics fuzz: 400 random shots × 15 levels × 2 styles, each run 3× (240 Hz, 60 fps, 30 fps) | ✅ 11,950 shots: no NaN, no endless flight, no tunneling through walls/bins, no false hits, no ball escaping |
-| Solvability: 6,400 aimed shots per level per style, at 4 moments | ✅ every level can be won; difficulty rises from level to level |
+| Solvability: 6,400 aimed shots per level per style, at 4 moments | ✅ every level can be won (some later levels are easier than earlier ones; the slingshot "Elevator" can't be won during part of the lift's ride, wait for it) |
 | Browser end-to-end (web build, real taps and drags) | ✅ 35 / 35 |
 | One real aimed throw per level, both styles (browser) | ✅ every level without moving parts went in. Moving levels depend on when you let go, as designed |
 | Store screenshots captured from the real app | ✅ iPhone 6.9" + Android |

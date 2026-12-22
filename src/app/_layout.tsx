@@ -29,12 +29,12 @@ function WhenLoaded({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ Caveat_400Regular, Caveat_700Bold, PatrickHand_400Regular });
+  const [fontsLoaded, fontsFailed] = useFonts({ Caveat_400Regular, Caveat_700Bold, PatrickHand_400Regular });
   const [skia, setSkia] = useState(false);
   useEffect(() => {
     skiaReady().then(() => setSkia(true));
   }, []);
-  if (!fontsLoaded || !skia) return null;
+  if ((!fontsLoaded && !fontsFailed) || !skia) return null; // no handwriting is better than no app
 
   return (
     <SafeAreaProvider>

@@ -1,12 +1,15 @@
 import { Canvas, Group, SkImage, useFont, vec } from '@shopify/react-native-skia';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { renderPage, TEX_SCALE } from '../game/shared/art';
 import { makeMesh, openedFrame } from '../game/shared/crumple';
 import { MeshView } from '../game/shared/MeshView';
 import { BALL_R } from '../game/shared/ball';
 import { ShoppingList } from '../lib/types';
+
+// web: these pages don't move, so give the browser its graphics context back after drawing (it only has ~16)
+const stillPicture = Platform.OS === 'web' ? { __destroyWebGLContextAfterRender: true } : {};
 
 const PW = 320;
 const PH = Math.round(PW * 1.3);
@@ -42,7 +45,7 @@ export function CrumpledPage({ list, width }: { list: ShoppingList; width: numbe
   const height = PH * scale;
   return (
     <View style={{ width, height }}>
-      <Canvas style={{ width, height }}>
+      <Canvas style={{ width, height }} {...stillPicture}>
         {tex && (
           <Group transform={[{ scale }, { translateX: PW / 2 }, { translateY: PH / 2 }]}>
             <MeshView vertices={verts} colors={cols} textures={textures} image={tex} />

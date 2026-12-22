@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { notebook, NotebookPage } from '../../components/NotebookPage';
 import { HandButton, HandCheck } from '../../components/Paper';
 import { THROW_STYLES } from '../../game';
 import { ensureNotifications } from '../../lib/notifications';
-import { useStore } from '../../lib/store';
+import { MAX_NAME, useStore } from '../../lib/store';
 import { currentPosition, findNearbyStores, MAX_AUTO_STORES, requestLocationAccess } from '../../lib/storeReminders';
 import { colors } from '../../lib/theme';
 
@@ -14,8 +14,11 @@ export default function SettingsScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pinName, setPinName] = useState('');
+  const [notifMsg, setNotifMsg] = useState<string | null>(null);
+  const working = useRef(0);
 
   const run = async (fn: () => Promise<void>) => {
+    working.current++;
     setBusy(true);
     setMsg(null);
     try {
@@ -23,8 +26,13 @@ export default function SettingsScreen() {
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      working.current--;
+      setBusy(working.current > 0);
     }
+  };
+  /** From a button: a second tap while it is still working does nothing (no double pins). */
+  const tap = (fn: () => Promise<void>) => () => {
+    if (!working.current) fn();
   };
 
   const refreshAutoStores = () =>
@@ -64,7 +72,7 @@ export default function SettingsScreen() {
     <NotebookPage title="Settings" seed="settings">
       <Text style={notebook.h}>🛒 Store reminders</Text>
       <View style={notebook.row}>
-        <HandCheck seed="remind" checked={settings.storeReminders} onPress={() => toggleReminders(!settings.storeReminders)} />
+        <HandCheck seed="remind" checked={settings.storeReminders} onPress={tap(() => toggleReminders(!settings.storeReminders))} />
         <Text style={[notebook.text, { flex: 1 }]}>remind me near a grocery store</Text>
       </View>
       <Text style={notebook.small}>
@@ -79,7 +87,7 @@ export default function SettingsScreen() {
         <Text style={notebook.small}>Supermarkets within 3 km, from OpenStreetMap.</Text>
         {settings.autoStores && (
           <>
-            <HandButton label="find stores near me now" onPress={refreshAutoStores} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
+            <HandButton label="find stores near me now" onPress={tap(refreshAutoStores)} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
             {settings.autoStoresCache.slice(0, 6).map((s) => (
               <Text key={s.id} style={notebook.text}>
                 · {s.name}
@@ -95,11 +103,12 @@ export default function SettingsScreen() {
           <TextInput
             value={pinName}
             onChangeText={setPinName}
+            maxLength={MAX_NAME}
             placeholder="store name…"
             placeholderTextColor="rgba(34,52,143,0.35)"
             style={[notebook.text, styles.input]}
           />
-          <HandButton label="pin here" onPress={pinHere} color={colors.danger} />
+          <HandButton label="pin here" onPress={tap(pinHere)} color={colors.danger} />
         </View>
         {settings.pinnedStores.map((s) => (
           <View key={s.id} style={notebook.row}>
@@ -132,9 +141,10 @@ export default function SettingsScreen() {
       </View>
       <HandButton
         label="check notifications"
-        onPress={() => run(async () => setMsg((await ensureNotifications()) ? 'Notifications are on ✓' : 'Notifications are off. Turn them on in your phone settings.'))}
+        onPress={async () => setNotifMsg((await ensureNotifications()) ? 'Notifications are on ✓' : 'Notifications are off. Turn them on in your phone settings.')}
         style={{ alignSelf: 'flex-start', marginTop: 10 }}
       />
+      {notifMsg && <Text style={[notebook.text, { color: colors.danger, marginTop: 8 }]}>{notifMsg}</Text>}
 
       <Text style={[notebook.small, { marginTop: 24 }]}>Everything is saved on this phone, so the app works offline.</Text>
     </NotebookPage>

@@ -13,7 +13,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Alert, Platform } from 'react-native';
 import { ensureNotifications, notifyNow } from './notifications';
-import { loadState, uid } from './storage';
+import { peekState, uid } from './storage';
 import { REMINDER_MIN_AGE, Settings, Store } from './types';
 
 export const GEOFENCE_TASK = 'donnut-store-geofence';
@@ -33,12 +33,18 @@ if (Platform.OS !== 'web') {
 }
 
 async function remindAtStore(storeId?: string) {
-  const state = await loadState();
+  const state = await peekState().catch(() => null);
+  if (!state) return;
   if (!state.settings.storeReminders) return;
   const stores = [...state.settings.pinnedStores, ...state.settings.autoStoresCache];
   const storeName = stores.find((s) => s.id === storeId)?.name ?? 'a grocery store';
 
-  const reminded: Record<string, number> = JSON.parse((await AsyncStorage.getItem(REMINDED_KEY)) ?? '{}');
+  let reminded: Record<string, number> = {};
+  try {
+    reminded = JSON.parse((await AsyncStorage.getItem(REMINDED_KEY)) ?? '{}') ?? {};
+  } catch {
+    // damaged: at worst one reminder comes twice
+  }
   const now = Date.now();
 
   const due = state.lists.filter(
@@ -101,7 +107,9 @@ export async function hasLocationAccess() {
 }
 
 export async function currentPosition() {
-  const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => {
+    throw new Error("Can't find where you are. Check that location is on and try again.");
+  });
   return { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
 }
 
@@ -119,12 +127,19 @@ export async function findNearbyStores(at: { latitude: number; longitude: number
   const shops = 'supermarket|grocery|greengrocer';
   const around = `around:3000,${at.latitude},${at.longitude}`;
   const query = `[out:json][timeout:20];(node["shop"~"${shops}"](${around});way["shop"~"${shops}"](${around}););out center 80;`;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 25000);
   const res = await fetch('https://overpass-api.de/api/interpreter', {
+    signal: stop.signal,
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'data=' + encodeURIComponent(query),
-  });
-  if (!res.ok) throw new Error(`Store lookup failed (${res.status})`);
+  })
+    .catch(() => {
+      throw new Error("Can't look for stores right now. Check your internet and try again.");
+    })
+    .finally(() => clearTimeout(timer));
+  if (!res.ok) throw new Error('The store map is busy right now. Try again in a few minutes.');
   const json = (await res.json()) as {
     elements: { lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[];
   };

@@ -23,6 +23,7 @@ import { BALL_R } from '../../game/shared/ball';
 import { crumpleFrame, makeMesh } from '../../game/shared/crumple';
 import { MeshView } from '../../game/shared/MeshView';
 import { retryCost, retrySeconds } from '../../lib/ads';
+import { goBack } from '../../lib/nav';
 import { buzz, play } from '../../lib/sfx';
 import { canEdit, myRole, useStore } from '../../lib/store';
 import { colors, fonts } from '../../lib/theme';
@@ -43,7 +44,7 @@ export default function TossScreen() {
     return (
       <View style={[styles.fill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paperWhite, padding: 24 }]}>
         <Text style={styles.big}>{!list ? 'Nothing to throw 🍩' : !allowed ? 'Only people who can edit this list can throw it' : 'Cross everything out first ✓'}</Text>
-        <HandButton label="Back" onPress={() => router.back()} />
+        <HandButton label="Back" onPress={() => goBack()} />
       </View>
     );
   }
@@ -246,7 +247,7 @@ function Game({ list }: { list: ShoppingList }) {
 
       {/* HUD */}
       <View pointerEvents="box-none" style={[styles.hud, { top: insets.top + 8 }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} disabled={phase === 'flying' || phase === 'hit'}>
+        <Pressable onPress={() => goBack(`/list/${list.id}`)} hitSlop={10} disabled={phase === 'flying' || phase === 'hit'}>
           <Text style={styles.later}>{phase === 'hit' ? '' : '✕ later'}</Text>
         </Pressable>
         <HandBox seed="streak" fill="#FFF3C4" style={styles.streak}>
@@ -312,7 +313,7 @@ function Game({ list }: { list: ShoppingList }) {
         </View>
       )}
 
-      {phase === 'ads' && cost !== null && <AdBreak count={cost} onDone={backToHand} onCancel={giveUp} />}
+      {phase === 'ads' && cost !== null && <AdBreak count={cost} onDone={backToHand} onCancel={giveUp} onBack={() => go('miss')} />}
     </View>
   );
 }

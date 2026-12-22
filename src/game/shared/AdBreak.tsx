@@ -7,9 +7,10 @@ import { colors, fonts } from '../../lib/theme';
 
 /**
  * The retry break: the donut catches its breath for `count` × 5 seconds, then you throw again.
+ * The phone's Back button only stops the break (back to "Missed!"); only "Give up" gives up the streak.
  * (Where rewarded ads could go later, see src/lib/ads.ts.)
  */
-export function AdBreak({ count, onDone, onCancel }: { count: number; onDone: () => void; onCancel: () => void }) {
+export function AdBreak({ count, onDone, onCancel, onBack }: { count: number; onDone: () => void; onCancel: () => void; onBack: () => void }) {
   const [video, setVideo] = useState(1);
   const [left, setLeft] = useState(PLACEHOLDER_SECONDS);
   const total = (count - video) * PLACEHOLDER_SECONDS + left; // seconds left in all
@@ -28,7 +29,7 @@ export function AdBreak({ count, onDone, onCancel }: { count: number; onDone: ()
   }, [left, video, count, onDone]);
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible transparent animationType="fade" onRequestClose={onBack}>
       <View style={styles.backdrop}>
         <HandBox seed="adbox" fill={colors.paperWhite} strokeWidth={2.6} style={styles.box}>
           <Text style={styles.title}>Catch your breath…</Text>

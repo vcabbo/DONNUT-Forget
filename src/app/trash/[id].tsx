@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CrumpledPage } from '../../components/CrumpledPage';
 import { Desk, HandButton } from '../../components/Paper';
+import { goBack } from '../../lib/nav';
 import { useStore } from '../../lib/store';
 import { colors, fonts } from '../../lib/theme';
 
@@ -18,7 +19,7 @@ export default function TrashedListScreen() {
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         <ScrollView contentContainerStyle={{ alignItems: 'center', padding: 18, gap: 14 }}>
           <View style={styles.top}>
-            <HandButton label="‹ back" onPress={() => router.back()} color="#4A2E14" />
+            <HandButton label="‹ back" onPress={() => goBack('/trash')} color="#4A2E14" />
           </View>
           {t ? (
             <>
@@ -46,7 +47,7 @@ export default function TrashedListScreen() {
                   color={colors.danger}
                   onPress={() => {
                     deleteFromTrash(t.list.id);
-                    router.back();
+                    goBack('/trash');
                   }}
                 />
               </View>

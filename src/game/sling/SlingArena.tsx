@@ -126,6 +126,15 @@ function SlingView({ streak, W, H, active, canAim, resetKey, ball, binTop, onLau
           by.value = home.y + p.y * PULL_SHOW;
           aimPts.value = Math.hypot(p.x, p.y) > 10 ? aimDots(level, pullToVelocity(p.x, p.y), clockRef.current) : [];
         },
+        // the system took the touch away (a call, a gesture): put the ball back, throw nothing
+        onPanResponderTerminate: () => {
+          pull.current = { x: 0, y: 0 };
+          pulling.value = 0;
+          aimPts.value = [];
+          if (!canAimRef.current) return;
+          bx.value = withTiming(home.x, { duration: 150 });
+          by.value = withTiming(home.y, { duration: 150 });
+        },
         onPanResponderRelease: () => {
           if (!canAimRef.current) return;
           const p = pull.current;

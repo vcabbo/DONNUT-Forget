@@ -3,13 +3,14 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Donut } from '../../components/Donut';
 import { notebook, NotebookPage } from '../../components/NotebookPage';
 import { HandBox } from '../../components/Paper';
-import { useStore } from '../../lib/store';
+import { MAX_NAME, useStore } from '../../lib/store';
 import { colors, fonts } from '../../lib/theme';
 
 export default function ProfileScreen() {
   const { state, setProfileName } = useStore();
   const [name, setName] = useState(state.profile.name);
   const { game } = state;
+  const saveName = () => setName(setProfileName(name)); // show what was really saved
 
   const items = state.lists.reduce((n, l) => n + l.items.length, 0);
   const done = state.lists.reduce((n, l) => n + l.items.filter((i) => i.done).length, 0);
@@ -23,8 +24,9 @@ export default function ProfileScreen() {
           <TextInput
             value={name}
             onChangeText={setName}
-            onEndEditing={() => setProfileName(name)}
-            onBlur={() => setProfileName(name)}
+            maxLength={MAX_NAME}
+            onEndEditing={saveName}
+            onBlur={saveName}
             style={styles.name}
             placeholder="your name"
             placeholderTextColor="rgba(34,52,143,0.35)"

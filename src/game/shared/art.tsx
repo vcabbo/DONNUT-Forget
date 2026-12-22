@@ -1,6 +1,7 @@
 /** Skia drawings for the game: the page texture, the can, confetti. */
 import {
   drawAsImage,
+  drawAsPicture,
   Group,
   Line as SkLine,
   Path,
@@ -13,6 +14,7 @@ import {
   vec,
 } from '@shopify/react-native-skia';
 import React from 'react';
+import { Platform } from 'react-native';
 import { strikeStrokes } from '../../lib/handdrawn';
 import { range, seeded } from '../../lib/random';
 import { colors } from '../../lib/theme';
@@ -73,11 +75,17 @@ export function PageArt({
 
 /** Paint a list page into an image that any canvas can use. */
 export async function renderPage(list: ShoppingList, pw: number, ph: number, titleFont: SkFont, itemFont: SkFont): Promise<SkImage | null> {
-  const img = await drawAsImage(<PageArt list={list} pw={pw} ph={ph} titleFont={titleFont} itemFont={itemFont} />, {
-    width: pw * TEX_SCALE,
-    height: ph * TEX_SCALE,
-  });
-  return img;
+  const page = <PageArt list={list} pw={pw} ph={ph} titleFont={titleFont} itemFont={itemFont} />;
+  const width = pw * TEX_SCALE;
+  const height = ph * TEX_SCALE;
+  if (Platform.OS !== 'web') return drawAsImage(page, { width, height });
+  // web: browsers allow only ~16 graphics contexts and drawAsImage takes one each time, so paint without one
+  const picture = await drawAsPicture(page);
+  const surface = Skia.Surface.Make(width, height);
+  if (!surface) return null;
+  surface.getCanvas().drawPicture(picture);
+  surface.flush();
+  return surface.makeImageSnapshot();
 }
 
 /** Confetti: analytic motion (light paper with air drag), so it can run on the UI thread. */

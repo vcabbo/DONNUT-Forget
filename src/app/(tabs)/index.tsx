@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Donut } from '../../components/Donut';
@@ -14,16 +14,21 @@ import { colors, fonts, listColors } from '../../lib/theme';
 export default function Home() {
   const { state, createList } = useStore();
   const [creating, setCreating] = useState(false);
+  // small phone or a long streak: the donut and the title shrink a little instead of breaking the title into pieces
+  const { width } = useWindowDimensions();
+  const streakW = 56 + 13 * String(state.game.streak).length;
+  const fit = Math.min(1, (width - 94 - streakW) / (84 + 112));
+  const brandSize = { fontSize: 38 * fit, lineHeight: 38 * fit };
   const lists = [...state.lists].sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
     <Desk>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={styles.header}>
-          <Donut size={84} pose="wave" holeColor={colors.bg} />
+          <Donut size={Math.round(84 * fit)} pose="wave" holeColor={colors.bg} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.brand}>Donnut</Text>
-            <Text style={styles.brand2}>Forget</Text>
+            <Text style={[styles.brand, brandSize]} numberOfLines={1}>Donnut</Text>
+            <Text style={[styles.brand2, brandSize, { marginLeft: 18 * fit }]} numberOfLines={1}>Forget</Text>
           </View>
           <HandBox seed="homestreak" fill="#FFF3C4" style={styles.streak}>
             <Text style={styles.streakText}>🔥 {state.game.streak}</Text>

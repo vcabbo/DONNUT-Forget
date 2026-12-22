@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../lib/theme';
 import { Desk, RuledLines, TornEdge } from './Paper';
@@ -9,10 +9,11 @@ export function NotebookPage({ title, seed, children }: { title: string; seed: s
   return (
     <Desk>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <View style={styles.pad}>
+        {/* so the keyboard never covers what you type */}
+        <KeyboardAvoidingView style={styles.pad} behavior="padding" enabled={Platform.OS === 'android'}>
           <TornEdge seed={seed} color={colors.paperWhite} />
           <View style={styles.page}>
-            <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+            <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
               <View style={{ flexGrow: 1, paddingLeft: 58, paddingRight: 16, paddingBottom: 40 }}>
                 <RuledLines top={72} marginX={44} />
                 <Text style={styles.title}>{title}</Text>
@@ -20,7 +21,7 @@ export function NotebookPage({ title, seed, children }: { title: string; seed: s
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Desk>
   );

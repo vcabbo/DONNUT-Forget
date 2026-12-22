@@ -10,12 +10,12 @@ Notifications.setNotificationHandler({
   }),
 });
 
-let ready: Promise<boolean> | null = null;
+let asking: Promise<boolean> | null = null;
 
-/** Ask for permission once; returns whether we may notify. */
+/** Ask for permission if needed; returns whether we may notify. Looks again each time: it can be changed in the phone's settings. */
 export function ensureNotifications(): Promise<boolean> {
-  if (!ready) {
-    ready = (async () => {
+  if (!asking) {
+    asking = (async () => {
       if (Platform.OS === 'web') return false;
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('default', {
@@ -27,9 +27,11 @@ export function ensureNotifications(): Promise<boolean> {
       if (current.granted) return true;
       const asked = await Notifications.requestPermissionsAsync();
       return asked.granted;
-    })().catch(() => false);
+    })()
+      .catch(() => false)
+      .finally(() => (asking = null));
   }
-  return ready;
+  return asking;
 }
 
 export async function scheduleAt(date: number, title: string, body: string) {

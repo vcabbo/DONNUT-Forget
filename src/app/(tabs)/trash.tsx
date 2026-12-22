@@ -34,6 +34,9 @@ export default function TrashScreen() {
           data={state.trash}
           keyExtractor={(t) => t.list.id + t.trashedAt}
           numColumns={2}
+          // each page is a drawing: only keep the ones near the screen, so a full trash stays light
+          initialNumToRender={8}
+          windowSize={3}
           columnWrapperStyle={{ gap: 16 }}
           contentContainerStyle={{ padding: 18, gap: 18, paddingBottom: 40, flexGrow: 1 }}
           renderItem={({ item }) => {

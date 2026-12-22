@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { MAX_NAME } from '../lib/store';
 import { colors, fonts, LINE, listColors } from '../lib/theme';
 import { HandButton, HandCheck, HandCircle, RuledLines, TornEdge } from './Paper';
 
@@ -27,7 +28,7 @@ export function NewListSheet({ visible, onClose, onCreate, defaultColor }: Props
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <Pressable style={styles.backdrop} onPress={onClose} />
         <TornEdge seed="newlist" color={color} />
         <View style={[styles.sheet, { backgroundColor: color }]}>
@@ -37,6 +38,7 @@ export function NewListSheet({ visible, onClose, onCreate, defaultColor }: Props
             autoFocus
             value={name}
             onChangeText={setName}
+            maxLength={MAX_NAME}
             placeholder="write a name…"
             placeholderTextColor="rgba(34,52,143,0.35)"
             style={styles.input}
