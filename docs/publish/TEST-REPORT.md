@@ -1,5 +1,26 @@
 # 🧪 Test reports
 
+# Speed, 26 December 2026
+
+Measured before and after in the web version, on a test computer **without a graphics chip**, so real phones should do better than these numbers. **Not measured on a real phone.**
+
+| | Before | After |
+|---|---|---|
+| Lists visible (slow connection, 4× slowed processor) | 5.7 s | 2.5 s |
+| Downloaded before that | 4.6 MB | 0.7 MB |
+| Finished list → crumpled ball (same slowed processor) | 17.7 s | 8.9 s |
+| Pictures per second while the ball flies, 3D room 1 / 4 / 10 | 11 / 3 / 3 | 46 / 43 / 39 |
+| Pictures per second while the ball flies, slingshot 1 / 5 / 9 / 10 | 11 / 5 / 9 / 4 | 48 / 35 / 46 / 36 |
+
+What changed: soft shadows, glows and wind are drawn once and reused; pictures are opened once; the scenery is no longer rebuilt at every tap;
+the ball is shown exactly where it is between two physics steps; the game loads after your lists. In browsers, drawing is limited to 2 dots per point,
+which is part of the gain there. The levels, the ball physics and the difficulty are the same files as before.
+
+Found on the way and fixed: when the phone was busy, holding an item could cross it out instead of opening its menu.
+
+All tests again on this version: screens 73 / 73, data 31 / 31, sizes 72 / 72, touch 17 / 17, game 35 / 35, ease of use 32 / 32, store lookup 10 / 10,
+phone-only code with pretend phone services 29 / 29, holding an item at 4 widths. Website: all 40 levels open, a throw scores, own lists stay untouched.
+
 # Full app test, 22 December 2026
 
 Every screen and button, with test data, in the web build of the app on 6 screen sizes (320×568 to 768×1024) with real touches.

@@ -11,7 +11,7 @@ import { RuledLines, TornEdge } from './Paper';
 const GAP = 26;
 
 /** A notepad page lying on the desk: title + first items, crossed-out ones included. */
-export function ListCard({ list }: { list: ShoppingList }) {
+export const ListCard = React.memo(function ListCard({ list }: { list: ShoppingList }) {
   const rnd = seeded(list.id + 'card');
   const rot = range(rnd, -3.2, 3.2);
   const preview = [...list.items].sort((a, b) => Number(a.done) - Number(b.done)).slice(0, 5);
@@ -53,7 +53,7 @@ export function ListCard({ list }: { list: ShoppingList }) {
       </View>
     </Pressable>
   );
-}
+});
 
 function PreviewLine({ id, text, done }: { id: string; text: string; done: boolean }) {
   const [size, setSize] = useState({ w: 0, h: 0 });

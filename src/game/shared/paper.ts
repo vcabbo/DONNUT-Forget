@@ -6,25 +6,7 @@
 import { BlendMode, FilterMode, MipmapMode, SkImage, SkPicture, SkShader, Skia, TileMode, VertexMode } from '@shopify/react-native-skia';
 import { Platform } from 'react-native';
 import { CRUMPLE_COLS, CRUMPLE_DATA, CRUMPLE_FRAMES, CRUMPLE_ROWS } from './crumpleData';
-
-/** Photos of crumpled-and-opened sheets: the paper's own light and shadow, and where the ink cracked off. */
-export const SHEETS = [
-  { sheet: require('../../../assets/game/paper/sheet0.webp'), wear: require('../../../assets/game/paper/wear0.webp') },
-  { sheet: require('../../../assets/game/paper/sheet1.webp'), wear: require('../../../assets/game/paper/wear1.webp') },
-  { sheet: require('../../../assets/game/paper/sheet2.webp'), wear: require('../../../assets/game/paper/wear2.webp') },
-  { sheet: require('../../../assets/game/paper/sheet3.webp'), wear: require('../../../assets/game/paper/wear3.webp') },
-];
-/** The sheet pictures are a 640 × 832 page with this much air around it. */
-export const SHEET_W = 640;
-export const SHEET_H = 832;
-export const SHEET_AIR = 24;
-
-/** The same list always gets the same creases. */
-export function sheetFor(id: string) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return SHEETS[h % SHEETS.length];
-}
+import { SHEET_AIR, SHEET_H, SHEET_W } from './sheets';
 
 // x beyond the page = the back of the paper (blank, seen mirrored)
 const BACK = 4096;
@@ -130,25 +112,44 @@ function drawFrame(f: Frame, creased: number, page: SkShader, sheet: SkShader, t
   return rec.finishRecordingAsPicture();
 }
 
+/** The moment halfway between two stored ones. */
+function between(a: Frame, b: Frame): Frame {
+  const mix = <T extends Float32Array | Uint8Array>(p: T, q: T): T => {
+    const out = p.slice() as T;
+    for (let i = 0; i < out.length; i++) out[i] = (p[i] + q[i]) / 2;
+    return out;
+  };
+  return { x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), front: mix(a.front, b.front), back: mix(a.back, b.back) };
+}
+
 /**
  * Record the whole crumple for this page, a few moments at a time so the screen never freezes.
+ * `done` is called when it can be played, and again with twice as many moments (smoother) if there was time for it.
  * Returns a function that stops the work.
  */
 export function recordCrumple(page: SkImage, sheet: SkImage, pw: number, ph: number, color: string, done: (pictures: SkPicture[]) => void): () => void {
   const pageShader = page.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None);
   const sheetShader = sheet.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None);
   const blank = Skia.Color(color);
-  const out: SkPicture[] = [];
+  const all = frames();
+  const main: SkPicture[] = [];
+  const extra: SkPicture[] = [];
+  const draw = (f: Frame, at: number) =>
+    drawFrame(f, Math.min(1, (at / (all.length - 1)) * 1.6), pageShader, sheetShader, page.width(), page.height(), pw, ph, blank);
   let timer: ReturnType<typeof setTimeout>;
   const work = () => {
     const until = Date.now() + 9;
-    const all = frames();
-    while (out.length < all.length && Date.now() < until) {
-      const t = out.length / (all.length - 1);
-      out.push(drawFrame(all[out.length], Math.min(1, t * 1.6), pageShader, sheetShader, page.width(), page.height(), pw, ph, blank));
+    while (Date.now() < until && extra.length < all.length - 1) {
+      if (main.length < all.length) {
+        main.push(draw(all[main.length], main.length));
+        if (main.length === all.length) done(main);
+      } else {
+        const i = extra.length;
+        extra.push(draw(between(all[i], all[i + 1]), i + 0.5));
+      }
     }
-    if (out.length < all.length) timer = setTimeout(work, 4);
-    else done(out);
+    if (extra.length < all.length - 1) timer = setTimeout(work, 4);
+    else done(main.flatMap((p, i) => (extra[i] ? [p, extra[i]] : [p])));
   };
   timer = setTimeout(work, 0);
   return () => clearTimeout(timer);

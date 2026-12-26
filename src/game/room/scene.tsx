@@ -3,13 +3,15 @@
  * game, so one picture fits every screen. Things that move, and things the ball can go behind,
  * are separate pictures that are placed by the physics.
  */
-import { BlurMask, DashPathEffect, Group, Oval, Path, SkFont, SkPath, Skia, Text as SkText, useImage } from '@shopify/react-native-skia';
+import { BlurMask, DashPathEffect, Group, Oval, Path, SkFont, SkPath, Skia, Text as SkText } from '@shopify/react-native-skia';
 import React from 'react';
 import { SharedValue, useDerivedValue } from 'react-native-reanimated';
 import { wobblyLine } from '../../lib/handdrawn';
 import { colors } from '../../lib/theme';
+import { useSharedImage } from '../shared/assets';
 import { FAN_STAND, ROOM_ART } from '../shared/gameArt';
 import { Art, FanSprite, Sprite } from '../shared/Sprite';
+import { Still, WindLines } from '../shared/Still';
 import type { Box, Fan, LevelDef } from './levels';
 import { BALL_CM, binPos, boxPos, Cam, CAM_Y, Motion, offset, project, V3 } from './physics';
 
@@ -116,6 +118,9 @@ export function ballInFront(layer: Layer, level: LevelDef, p: V3, t: number): bo
   return false;
 }
 
+/** Does anything in this level move by itself? If not, the screen can rest while you aim. */
+export const isAlive = (level: LevelDef) => level.fans.length > 0 || !!level.binHidden || !!level.bin.move || level.boxes.some((b) => !!b.move);
+
 /** Height of whatever is under the ball (for its shadow). */
 export function groundUnder(level: LevelDef, p: V3, t: number): number {
   let g = 0;
@@ -146,10 +151,14 @@ function GroundShadow({ cam, x, y, z, r, depth = r, opacity }: { cam: Cam; x: nu
   const c = project(cam, x, y, z);
   const w = r * 2 * c.s;
   const h = Math.max(3, ((cam.F * (CAM_Y - y)) / (z - depth) - (cam.F * (CAM_Y - y)) / (z + depth)));
+  const soft = 4.5 * c.s;
+  const air = soft * 3;
   return (
-    <Oval x={c.x - w / 2} y={c.y - h / 2} width={w} height={h} color="#1C1208" opacity={opacity}>
-      <BlurMask blur={4.5 * c.s} style="normal" />
-    </Oval>
+    <Still sharp={1.5} area={{ x: c.x - w / 2 - air, y: c.y - h / 2 - air, width: w + 2 * air, height: h + 2 * air }}>
+      <Oval x={c.x - w / 2} y={c.y - h / 2} width={w} height={h} color="#1C1208" opacity={opacity}>
+        <BlurMask blur={soft} style="normal" />
+      </Oval>
+    </Still>
   );
 }
 
@@ -184,29 +193,30 @@ export function BoxView({ art, box, cam }: { art: Art; box: Box; cam: Cam }) {
 /** Cables end at the ceiling, wherever the thing on them is. */
 export const ceilingClip = (box: Box, level: LevelDef, cam: Cam) => ({ x: -cam.W, y: project(cam, 0, level.room.wallH, box.c.z).y, width: cam.W * 3, height: cam.H * 3 });
 
+const ROOM_WIND = { dash: 34, gap: 52, thick: 2.4, soft: 1 };
 export function FanView({ fan, level, cam, clock }: { fan: Fan; level: LevelDef; cam: Cam; clock: SharedValue<number> }) {
-  const image = useImage(FAN_STAND);
+  const image = useSharedImage(FAN_STAND);
   const { half } = level.room;
   const dir = Math.sign(fan.ax);
   const x = (fan.side === 'left' ? -1 : 1) * (half - 16);
   const z = fan.z2 - 30; // near the back, so it stays on screen
   const c = project(cam, x, 49, z); // the middle of the picture (62 × 105 cm)
-  const streaks: string[] = [];
+  const lines: { x1: number; x2: number; y: number }[] = [];
   [0.25, 0.5, 0.75].forEach((u, i) => {
     const zz = fan.z1 + (fan.z2 - fan.z1) * u;
-    for (const yy of [60 + i * 25, 130 + i * 15]) streaks.push(wobblyLine(`wind${i}:${yy}`, ...P(cam, -half + 30, yy, zz), ...P(cam, half - 30, yy, zz), 1.6));
+    for (const yy of [60 + i * 25, 130 + i * 15]) {
+      const [x1, y] = P(cam, -half + 30, yy, zz);
+      lines.push({ x1, x2: P(cam, half - 30, yy, zz)[0], y });
+    }
   });
-  const phase = useDerivedValue(() => -dir * clock.value * 190);
+  const shift = useDerivedValue(() => dir * clock.value * 190);
   return (
     <Group>
       <GroundShadow cam={cam} x={x} y={0} z={z} r={21} opacity={0.45} />
       {image && (
         <FanSprite image={image} clock={clock} flip={fan.side === 'right'} cell={{ x: c.x - 31 * c.s, y: c.y - 52.5 * c.s, w: 62 * c.s, h: 105 * c.s }} />
       )}
-      <Path path={svg(streaks.join(' '))} style="stroke" strokeWidth={2.4} color="white" opacity={0.6} strokeCap="round">
-        <DashPathEffect intervals={[34, 52]} phase={phase} />
-        <BlurMask blur={1} style="normal" />
-      </Path>
+      <WindLines lines={lines} wind={ROOM_WIND} shift={shift} opacity={0.6} />
     </Group>
   );
 }
@@ -224,20 +234,29 @@ export function BinMarker({ art, clock, font }: { art: BinOutline; clock: Shared
       wobblyLine('mk3', cx + 9, top - 22, cx, top - 10, 0.4),
     ].join(' '),
   );
+  const body = art.body.getBounds();
   return (
     <Group>
-      <Path path={art.body} style="stroke" strokeWidth={4} color="white" opacity={0.45} />
-      <Path path={art.inside} style="stroke" strokeWidth={4} color="white" opacity={0.45} />
-      <Path path={art.body} style="stroke" strokeWidth={2} color={colors.danger} opacity={0.9}>
-        <DashPathEffect intervals={[6, 6]} />
-      </Path>
-      <Path path={art.inside} style="stroke" strokeWidth={2} color={colors.danger} opacity={0.9}>
-        <DashPathEffect intervals={[6, 6]} />
-      </Path>
+      <Still area={{ x: b.x - 6, y: top - 6, width: b.width + 12, height: body.y + body.height - top + 12 }}>
+        <Group>
+          <Path path={art.body} style="stroke" strokeWidth={4} color="white" opacity={0.45} />
+          <Path path={art.inside} style="stroke" strokeWidth={4} color="white" opacity={0.45} />
+          <Path path={art.body} style="stroke" strokeWidth={2} color={colors.danger} opacity={0.9}>
+            <DashPathEffect intervals={[6, 6]} />
+          </Path>
+          <Path path={art.inside} style="stroke" strokeWidth={2} color={colors.danger} opacity={0.9}>
+            <DashPathEffect intervals={[6, 6]} />
+          </Path>
+        </Group>
+      </Still>
       <Group transform={bob}>
-        <Path path={arrow} style="stroke" strokeWidth={7} color="white" opacity={0.7} strokeCap="round" />
-        <Path path={arrow} style="stroke" strokeWidth={3} color={colors.danger} strokeCap="round" />
-        {font && <SkText x={cx - font.getTextWidth('bin') / 2} y={top - 58} text="bin" font={font} color={colors.danger} />}
+        <Still key={font ? 'word' : 'arrow'} area={{ x: cx - 30, y: top - 92, width: 60, height: 90 }}>
+          <Group>
+            <Path path={arrow} style="stroke" strokeWidth={7} color="white" opacity={0.7} strokeCap="round" />
+            <Path path={arrow} style="stroke" strokeWidth={3} color={colors.danger} strokeCap="round" />
+            {font && <SkText x={cx - font.getTextWidth('bin') / 2} y={top - 58} text="bin" font={font} color={colors.danger} />}
+          </Group>
+        </Still>
       </Group>
     </Group>
   );

@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Donut } from '../../components/Donut';
 import { ListCard } from '../../components/ListCard';
 import { NewListSheet } from '../../components/NewListSheet';
-import { Desk, HandBox } from '../../components/Paper';
+import { Desk, HandBox, HandButton } from '../../components/Paper';
 import { wobblyCircle, wobblyLine } from '../../lib/handdrawn';
 import { useStore } from '../../lib/store';
 import { colors, fonts, listColors } from '../../lib/theme';
@@ -62,6 +62,13 @@ export default function Home() {
           }
         />
 
+        {/* only on the website, not in the phone app */}
+        {!!process.env.EXPO_PUBLIC_LEVELS_PAGE && (
+          <View style={styles.levels}>
+            <HandButton label="Try all the game levels ›" fill={colors.paperWhite} onPress={() => window.location.assign(`${process.env.EXPO_BASE_URL ?? ''}/levels/`)} />
+          </View>
+        )}
+
         <NewListSheet
           visible={creating}
           defaultColor={listColors[state.lists.length % listColors.length]}
@@ -83,6 +90,7 @@ const styles = StyleSheet.create({
   streak: { paddingHorizontal: 10, paddingVertical: 2, marginRight: 4, transform: [{ rotate: '4deg' }] },
   streakText: { fontFamily: fonts.handBold, fontSize: 26, color: colors.danger },
   plus: { width: 58, height: 58 },
+  levels: { alignItems: 'center', paddingVertical: 8 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
   emptyTitle: { fontFamily: fonts.handBold, fontSize: 36, color: '#4A2E14', marginTop: 10 },
   emptySub: { fontFamily: fonts.print, fontSize: 18, color: '#5C3A1A', textAlign: 'center' },

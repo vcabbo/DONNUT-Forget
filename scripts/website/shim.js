@@ -1,10 +1,9 @@
-// Runs before the app inside the play page. It lets the app live in a folder, starts it on the
+// Runs before the app, but only does something inside the levels page: it starts the app on the
 // chosen level with a throw-away list, and tells the page around it what happened.
-{
-  const tell = (what, more) => parent.postMessage({ donnut: what, ...more }, '*');
-  window.__B = new URL('.', location.href).href;
-  let play = null;
-  try { play = JSON.parse(window.name || 'null'); } catch {}
+if (window.parent !== window && window.name.startsWith('{"style"')) {
+  const tell = (what, more) => parent.postMessage({ donnut: what, ...more }, location.origin);
+  const home = new URL('.', document.currentScript.src).pathname;
+  const play = JSON.parse(window.name);
   addEventListener('error', (e) => tell('error', { text: String(e.message).slice(0, 200) }));
 
   // the drawing engine was already fetched by the page around us
@@ -17,7 +16,7 @@
     return real(url, ...rest);
   };
 
-  if (play) {
+  {
     // level test: nothing here is saved, and your own lists are never touched
     const now = Date.now();
     const words = ['Milk', 'Bread', 'Eggs', 'Donuts', 'Coffee', 'Butter', 'Apples'];
@@ -48,15 +47,13 @@
       removeItem: (k) => data.delete(k), clear: () => data.clear(), key: (i) => [...data.keys()][i] ?? null, get length() { return data.size; },
     };
     Object.defineProperty(window, 'localStorage', { configurable: true, value: memory });
-    window.__go = () => history.replaceState(null, '', '/toss/' + list.id);
+    window.__go = () => history.replaceState(null, '', home + 'toss/' + list.id);
     let left = false;
     setInterval(() => {
-      if (!window.__went || left || location.pathname.startsWith('/toss')) return;
+      if (!window.__went || left || location.pathname.startsWith(home + 'toss')) return;
       left = true;
       tell('left');
     }, 120);
-  } else {
-    window.__go = () => history.replaceState(null, '', '/');
   }
   const look = setInterval(() => {
     const root = document.getElementById('root');

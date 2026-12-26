@@ -1,17 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextStyle,
-  View,
-} from 'react-native';
+import { GestureResponderEvent, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextStyle, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeadlineSheet, formatDeadline } from '../../components/DeadlineSheet';
 import { Donut } from '../../components/Donut';
@@ -357,6 +346,10 @@ function EditInput({
   );
 }
 
+const HOLD_MS = 350;
+/** When a touch really happened (browsers and phones name it differently). */
+const when = (e: GestureResponderEvent) => e.nativeEvent.timestamp ?? (e.nativeEvent as unknown as { timeStamp: number }).timeStamp ?? 0;
+
 /** Redrawn only when something about this line changes (the handlers always work on the newest list). */
 const ItemLine = React.memo(ItemLineView, (a, b) =>
   a.item === b.item && a.animate === b.animate && a.editable === b.editable && a.menuOpen === b.menuOpen && a.editing === b.editing,
@@ -397,6 +390,14 @@ function ItemLineView({
     holding.current = true;
     onLongPress();
   };
+  // When the phone is busy, the hold can be noticed too late and look like a tap. So check how long the finger was really down.
+  const downAt = useRef(0);
+  const tapped = (e: GestureResponderEvent) => {
+    const long = downAt.current > 0 && when(e) - downAt.current >= HOLD_MS;
+    downAt.current = 0;
+    if (long) onLongPress();
+    else onToggle();
+  };
   const letGo = () => setTimeout(() => (holding.current = false), 60);
   const menuButton = (fn: () => void) => ({
     style: styles.menuButton,
@@ -418,10 +419,11 @@ function ItemLineView({
   return (
     <View>
       <Pressable
-        onPress={onToggle}
+        onTouchStart={(e) => (downAt.current = when(e))}
+        onPress={tapped}
         onLongPress={hold}
         onPressOut={letGo}
-        delayLongPress={350}
+        delayLongPress={HOLD_MS}
         disabled={!editable}
         style={styles.row}
         accessibilityRole="checkbox"

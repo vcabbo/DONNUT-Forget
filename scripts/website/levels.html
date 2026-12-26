@@ -3,23 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Donnut Forget play test</title>
-<meta name="claude:search" content="A playable web version of Donnut Forget, a shopping list app where a finished list crumples into a paper ball that you throw in the bin. Pick any level, 3D room or slingshot, including the harder repeats, or open the whole app. Wooden desk look with handwritten labels and a picture of every level.">
+<title>Donnut Forget: all levels</title>
+<meta name="description" content="Try every level of the Donnut Forget paper-ball game: 3D room and slingshot.">
+<link rel="icon" href="../favicon.ico">
+<link rel="apple-touch-icon" href="../icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--desk:#D9B88C;--edge:#B98E5A;--ink:#22348F;--dark:#3A2410;--paper:#FFFDF6;--pink:#D93F83}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none}
 body{margin:0;background:var(--desk);color:var(--dark);font:18px/1.45 'Patrick Hand','Comic Sans MS',cursive;overflow-x:clip}
-h1,h2,button,.n{font-family:Caveat,'Segoe Print',cursive;font-weight:700}
+h1,h2,button,.b{font-family:Caveat,'Segoe Print',cursive;font-weight:700}
 main{max-width:1160px;margin:auto;padding:0 18px 60px}
 header{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,38%);align-items:center;gap:16px;padding:28px 0 18px}
 h1{font-size:clamp(42px,8vw,76px);line-height:.95;margin:0;color:var(--ink)}
 header p{margin:14px 0 18px;max-width:34em}
 .ball{aspect-ratio:1;background:url(img/ball.webp) center/contain no-repeat;filter:drop-shadow(10px 22px 14px #3a241066)}
-button{font-size:24px;line-height:1.1;min-height:48px;padding:8px 18px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:5px 9px 4px 8px;cursor:pointer}
+button,.b{font-size:24px;line-height:1.1;min-height:48px;padding:8px 18px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:5px 9px 4px 8px;cursor:pointer}
+.b{display:inline-flex;align-items:center;text-decoration:none}
 button.go{background:var(--ink);color:#fff}
-button:focus-visible{outline:4px solid var(--pink);outline-offset:3px}
+button:focus-visible,.b:focus-visible{outline:4px solid var(--pink);outline-offset:3px}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 h2{font-size:38px;line-height:1.05;margin:34px 0 2px;color:var(--dark)}
 section>p{margin:0 0 14px}
@@ -50,15 +53,15 @@ progress{width:min(240px,80%);height:12px;accent-color:var(--pink)}
 <main>
   <header>
     <div>
-      <h1>Donnut Forget play test</h1>
+      <h1>All the levels</h1>
       <p>Pick any level and throw. You don't have to win one to open the next, and nothing you do in a level changes your own lists.</p>
-      <div class="row"><button class="go" id="first">Play from level 1</button><button id="full">Open the full app</button></div>
+      <div class="row"><button class="go" id="first">Play from level 1</button><a class="b" href="../">Back to the app</a></div>
     </div>
     <div class="ball" role="img" aria-label="A crumpled paper ball"></div>
   </header>
   <section><h2>3D room</h2><p>Drag down for power, sideways to aim, then let go.</p><div class="levels" id="room"></div><div class="more" id="room2"></div></section>
   <section><h2>Slingshot</h2><p>Pull the ball back and let go. The dots show the way.</p><div class="levels" id="sling"></div><div class="more" id="sling2"></div></section>
-  <section><h2>The full app</h2><p>Write lists, cross things off, throw them away and find them in the Trash. Your lists stay in this browser only. Reminders and finding stores only work in the phone app.</p><button id="full2">Open the full app</button></section>
+  <section><h2>Donnut Forget, the app</h2><p>Write lists, cross things off, throw them away and find them in the Trash. Your lists stay in this browser only. Reminders and finding stores only work in the phone app.</p><a class="b" href="../">Open the app</a></section>
 </main>
 <div id="stage" role="dialog" aria-label="Game">
   <div id="bar"><button id="back">‹ Levels</button><b id="name"></b><button id="again">Restart</button><button id="next">Next ›</button></div>
@@ -75,13 +78,13 @@ progress{width:min(240px,80%);height:12px;accent-color:var(--pink)}
   const ENGINE_BYTES = 8076553;
   let done = {};
   try { done = JSON.parse(localStorage.getItem('playtest:done') || '{}') || {}; } catch {}
-  let now = null; // { style, level } or 'app'
+  let now = null; // { style, level }
   let result = null;
 
   // the drawing engine is the big download: fetch it once, for every level
   let got = 0;
   const load = async () => {
-    const r = await fetch('app/canvaskit.wasm');
+    const r = await fetch('../canvaskit.wasm');
     if (!r.ok) throw new Error('engine ' + r.status);
     const read = r.body.getReader();
     const parts = [];
@@ -109,19 +112,17 @@ progress{width:min(240px,80%);height:12px;accent-color:var(--pink)}
     now = what;
     result = null;
     clearTimeout(slow);
-    const app = what === 'app';
     $('phone').replaceChildren();
     const f = document.createElement('iframe');
-    f.name = app ? '' : JSON.stringify(what);
+    f.name = JSON.stringify(what);
     f.allow = 'autoplay';
     f.title = 'Donnut Forget';
-    f.src = 'app/app.html';
+    f.src = '../';
     $('phone').append(f);
     cover(`<strong>Getting the paper ready…</strong><progress id="load" max="${ENGINE_BYTES}" value="${got}"></progress>`);
     slow = setTimeout(() => $('load') && cover('<strong>This is taking long</strong><span>Check your connection, then try again.</span><button data-do="again">Try again</button>'), 60000);
-    $('name').textContent = app ? 'The full app' : `Level ${what.level}`;
-    $('again').hidden = app;
-    $('next').hidden = app || what.level >= LAST;
+    $('name').textContent = `Level ${what.level}`;
+    $('next').hidden = what.level >= LAST;
     $('stage').classList.add('on');
     document.body.style.overflow = 'hidden';
   };
@@ -159,15 +160,10 @@ progress{width:min(240px,80%);height:12px;accent-color:var(--pink)}
     else if (b.dataset.do) ({ next, again, close })[b.dataset.do]();
   });
   $('first').onclick = () => start({ style: 'room', level: 1 });
-  $('full').onclick = $('full2').onclick = () => start('app');
   $('back').onclick = close;
   $('again').onclick = again;
   $('next').onclick = next;
   draw();
-  const boot = (d) => { if (d && d.now) start(d.now); };
-  const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => ({ now }));
-  if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 }
 </script>
 </body>

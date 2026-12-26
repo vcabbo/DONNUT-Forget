@@ -7,16 +7,9 @@
 import { RoomArena } from './room/RoomArena';
 import type { Arena } from './shared/arena';
 import { SlingArena } from './sling/SlingArena';
-
-export type ThrowStyle = 'mix' | 'room' | 'sling';
+import type { ThrowStyle } from './styles';
 
 export const ARENAS: Record<Arena['id'], Arena> = { room: RoomArena, sling: SlingArena };
-
-export const THROW_STYLES: { id: ThrowStyle; label: string; hint: string }[] = [
-  { id: 'mix', label: 'Mix them up', hint: 'room and slingshot take turns' },
-  { id: 'room', label: '🏠 3D room', hint: 'throw into a room, 3 aiming dots' },
-  { id: 'sling', label: '🎯 Slingshot', hint: 'side view: springs, bumpers, portals…' },
-];
 
 /** Which arena a new throw uses. "Mix" takes turns, one list each. */
 export function pickArena(style: ThrowStyle, rounds: number): Arena {

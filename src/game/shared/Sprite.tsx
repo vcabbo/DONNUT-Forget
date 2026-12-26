@@ -1,4 +1,4 @@
-import { FilterMode, Group, Image, ImageShader, MipmapMode, Path, Rect, SkImage, SkPath, useImage } from '@shopify/react-native-skia';
+import { FilterMode, Fill, Group, Image, ImageShader, MipmapMode, Path, Rect, SkImage, SkPath, useImage } from '@shopify/react-native-skia';
 import React from 'react';
 import { SharedValue, useDerivedValue } from 'react-native-reanimated';
 
@@ -7,6 +7,7 @@ export interface Art {
   src: number;
   at: readonly [number, number, number, number];
 }
+const FLAT = { filter: FilterMode.Linear, mipmap: MipmapMode.None }; // for pictures shown at about their own size
 const SHARP = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 
 export function Sprite({ art, opacity = 1 }: { art: Art; opacity?: number }) {
@@ -17,13 +18,13 @@ export function Sprite({ art, opacity = 1 }: { art: Art; opacity?: number }) {
 }
 
 /** The level's rendered scenery; on very wide screens it is mirrored at the edges. */
-export function Backdrop({ art, view }: { art: Art; view: { x: number; y: number; width: number; height: number } }) {
+export function Backdrop({ art, color, view }: { art: Art; color: string; view: { x: number; y: number; width: number; height: number } }) {
   const image = useImage(art.src);
-  if (!image) return null;
+  if (!image) return <Fill color={color} />;
   const [x, y, width, height] = art.at;
   return (
     <Rect {...view}>
-      <ImageShader image={image} rect={{ x, y, width, height }} fit="fill" tx="mirror" ty="mirror" sampling={SHARP} />
+      <ImageShader image={image} rect={{ x, y, width, height }} fit="fill" tx="mirror" ty="mirror" sampling={FLAT} />
     </Rect>
   );
 }

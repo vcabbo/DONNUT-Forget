@@ -1,8 +1,9 @@
-import { Canvas, Fill, Group, ImageShader, Shader, Skia, SkImage, useFont, useImage } from '@shopify/react-native-skia';
+import { Canvas, Fill, Group, ImageShader, Shader, Skia, SkImage } from '@shopify/react-native-skia';
 import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { useHandFont, useSharedImage } from '../game/shared/assets';
 import { renderPage } from '../game/shared/art';
-import { SHEET_AIR, SHEET_H, SHEET_W, sheetFor } from '../game/shared/paper';
+import { SHEET_AIR, SHEET_H, SHEET_W, sheetFor } from '../game/shared/sheets';
 import { ShoppingList } from '../lib/types';
 
 // web: these pages don't move, so give the browser its graphics context back after drawing (it only has ~16)
@@ -38,13 +39,13 @@ half4 main(float2 p) {
 }`)!;
 
 /** A list page that was crumpled into a ball and opened again: creases, worn ink and little tears. */
-export function CrumpledPage({ list, width }: { list: ShoppingList; width: number }) {
-  const titleFont = useFont(require('@expo-google-fonts/caveat/700Bold/Caveat_700Bold.ttf'), 32);
-  const itemFont = useFont(require('@expo-google-fonts/caveat/400Regular/Caveat_400Regular.ttf'), 25);
+export const CrumpledPage = React.memo(function CrumpledPage({ list, width }: { list: ShoppingList; width: number }) {
+  const titleFont = useHandFont(32, true);
+  const itemFont = useHandFont(25);
   const [page, setPage] = useState<SkImage | null>(null);
   const look = sheetFor(list.id);
-  const sheet = useImage(look.sheet);
-  const wear = useImage(look.wear);
+  const sheet = useSharedImage(look.sheet);
+  const wear = useSharedImage(look.wear);
 
   useEffect(() => {
     if (!titleFont || !itemFont) return;
@@ -75,4 +76,4 @@ export function CrumpledPage({ list, width }: { list: ShoppingList; width: numbe
       )}
     </View>
   );
-}
+});

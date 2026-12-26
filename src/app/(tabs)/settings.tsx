@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { notebook, NotebookPage } from '../../components/NotebookPage';
 import { HandButton, HandCheck } from '../../components/Paper';
-import { THROW_STYLES } from '../../game';
+import { THROW_STYLES } from '../../game/styles';
 import { ensureNotifications } from '../../lib/notifications';
 import { MAX_NAME, useStore } from '../../lib/store';
 import { currentPosition, findNearbyStores, MAX_AUTO_STORES, requestLocationAccess } from '../../lib/storeReminders';

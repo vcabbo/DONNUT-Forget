@@ -3,13 +3,15 @@
  * Everything is placed in world units inside one scaled group. Fixed things are part of the
  * scenery; moving things are separate pictures, each with its own soft shadow on the wall.
  */
-import { BlurMask, Circle, DashPathEffect, Group, Path, RadialGradient, Rect, SkPath, Skia, useImage, vec } from '@shopify/react-native-skia';
+import { BlurMask, Circle, DashPathEffect, Group, Path, RadialGradient, Rect, SkPath, Skia, vec } from '@shopify/react-native-skia';
 import React from 'react';
 import { SharedValue, useDerivedValue } from 'react-native-reanimated';
 import { smoothPath, wobblyLine } from '../../lib/handdrawn';
+import { useSharedImage } from '../shared/assets';
 import { FAN_WALL, SLING_ART } from '../shared/gameArt';
 import { offset } from '../shared/motion';
 import { Art, FanSprite, Sprite } from '../shared/Sprite';
+import { Still, WindLines } from '../shared/Still';
 import type { Bumper, Fan, Portal, SlingLevel, Wall } from './levels';
 import { FLOOR, WORLD_H, WORLD_W } from './physics';
 
@@ -23,6 +25,10 @@ export function fit(W: number, H: number) {
   const k = Math.min(W / WORLD_W, (H - 70) / WORLD_H);
   return { k, ox: (W - WORLD_W * k) / 2, oy: H - WORLD_H * k };
 }
+
+/** Does anything in this level move by itself? If not, the screen can rest while you aim. */
+export const isAlive = (level: SlingLevel) =>
+  level.fans.length > 0 || level.portals.length > 0 || !!level.bin.move || level.walls.some((w) => !!w.move || !!w.spin) || level.bumpers.some((b) => !!b.move);
 
 /** Where the sun throws the shadow of something that hangs in front of the wall. */
 export const SUN = { x: 36, y: 49 };
@@ -104,14 +110,15 @@ export function BumperView({ b, i, level, clock }: { b: Bumper; i: number; level
   );
 }
 
+const WIND = { dash: 26, gap: 34, thick: 3, soft: 0.8 };
 export function FanView({ f, clock }: { f: Fan; clock: SharedValue<number> }) {
-  const image = useImage(FAN_WALL);
+  const image = useSharedImage(FAN_WALL);
   const dir = Math.sign(f.ax) || 1;
-  const phase = useDerivedValue(() => -dir * clock.value * 150);
-  const streaks: string[] = [];
+  const shift = useDerivedValue(() => dir * clock.value * 150);
+  const lines: { x1: number; x2: number; y: number }[] = [];
   const heads: string[] = [];
   for (let y = f.y + 30; y < f.y + f.h - 10; y += 60) {
-    streaks.push(wobblyLine('fs' + y, f.x + 8, y, f.x + f.w - 8, y, 1.4));
+    lines.push({ x1: f.x + 8, x2: f.x + f.w - 8, y });
     const hx = dir < 0 ? f.x + 12 : f.x + f.w - 12;
     heads.push(wobblyLine('fh1' + y, hx + dir * -9, y - 7, hx, y, 0.3), wobblyLine('fh2' + y, hx + dir * -9, y + 7, hx, y, 0.3));
   }
@@ -120,17 +127,18 @@ export function FanView({ f, clock }: { f: Fan; clock: SharedValue<number> }) {
   const fy = f.y + 62;
   return (
     <Group>
-      <Rect x={f.x + 8} y={f.y} width={f.w - 16} height={f.h - 14} color="white" opacity={0.16}>
-        <BlurMask blur={9} style="normal" />
-      </Rect>
-      <Path path={svg(streaks.join(' '))} style="stroke" strokeWidth={3} color="white" opacity={0.85} strokeCap="round">
-        <DashPathEffect intervals={[26, 34]} phase={phase} />
-        <BlurMask blur={0.8} style="normal" />
-      </Path>
-      <Path path={svg(heads.join(' '))} style="stroke" strokeWidth={3} color="white" opacity={0.95} strokeCap="round" />
-      <Circle cx={fx + SUN.x * 0.6} cy={fy + SUN.y * 0.6} r={25} color="#1C1208" opacity={0.28}>
-        <BlurMask blur={5} style="normal" />
-      </Circle>
+      <Still area={{ x: f.x - 74, y: f.y - 30, width: f.w + 148, height: f.h + 46 }}>
+        <Group>
+          <Rect x={f.x + 8} y={f.y} width={f.w - 16} height={f.h - 14} color="white" opacity={0.16}>
+            <BlurMask blur={9} style="normal" />
+          </Rect>
+          <Path path={svg(heads.join(' '))} style="stroke" strokeWidth={3} color="white" opacity={0.95} strokeCap="round" />
+          <Circle cx={fx + SUN.x * 0.6} cy={fy + SUN.y * 0.6} r={25} color="#1C1208" opacity={0.28}>
+            <BlurMask blur={5} style="normal" />
+          </Circle>
+        </Group>
+      </Still>
+      <WindLines lines={lines} wind={WIND} shift={shift} opacity={0.85} />
       {image && <FanSprite image={image} clock={clock} flip={dir < 0} cell={{ x: fx - 33, y: fy - 33, w: 66, h: 66 }} />}
     </Group>
   );
@@ -143,17 +151,21 @@ function PortalSwirl({ at, r, color, dir, clock }: { at: { x: number; y: number 
   const transform = useDerivedValue(() => [{ translateX: at.x }, { translateY: at.y }, { rotate: dir * clock.value * 2.4 }]);
   return (
     <Group transform={transform}>
-      <Circle cx={0} cy={0} r={r - 1}>
-        <RadialGradient c={vec(0, 0)} r={r} colors={['rgba(255,255,255,0.75)', color + 'AA', color + '66']} />
-      </Circle>
-      <Path path={ring(r * 0.68)} style="stroke" strokeWidth={3} color="white" opacity={0.75} strokeCap="round">
-        <DashPathEffect intervals={[r * 0.9, r * 0.52]} />
-        <BlurMask blur={1.2} style="normal" />
-      </Path>
-      <Path path={ring(r * 0.36)} style="stroke" strokeWidth={2.4} color="white" opacity={0.8} strokeCap="round">
-        <DashPathEffect intervals={[r * 0.5, r * 0.25]} />
-        <BlurMask blur={1} style="normal" />
-      </Path>
+      <Still sharp={3} area={{ x: -r - 2, y: -r - 2, width: 2 * r + 4, height: 2 * r + 4 }}>
+        <Group>
+          <Circle cx={0} cy={0} r={r - 1}>
+            <RadialGradient c={vec(0, 0)} r={r} colors={['rgba(255,255,255,0.75)', color + 'AA', color + '66']} />
+          </Circle>
+          <Path path={ring(r * 0.68)} style="stroke" strokeWidth={3} color="white" opacity={0.75} strokeCap="round">
+            <DashPathEffect intervals={[r * 0.9, r * 0.52]} />
+            <BlurMask blur={1.2} style="normal" />
+          </Path>
+          <Path path={ring(r * 0.36)} style="stroke" strokeWidth={2.4} color="white" opacity={0.8} strokeCap="round">
+            <DashPathEffect intervals={[r * 0.5, r * 0.25]} />
+            <BlurMask blur={1} style="normal" />
+          </Path>
+        </Group>
+      </Still>
     </Group>
   );
 }
@@ -182,9 +194,11 @@ export function BinHalf({ level, side }: { level: SlingLevel; side: 'binBack' | 
         </Group>
       )}
       {side === 'binBack' && level.bin.floorY === FLOOR && (
-        <Rect x={x - level.bin.botW / 2 - 3} y={FLOOR - 3} width={level.bin.botW + 14} height={7} color="#1C1208" opacity={0.45}>
-          <BlurMask blur={3} style="normal" />
-        </Rect>
+        <Still area={{ x: x - level.bin.botW / 2 - 15, y: FLOOR - 15, width: level.bin.botW + 38, height: 31 }}>
+          <Rect x={x - level.bin.botW / 2 - 3} y={FLOOR - 3} width={level.bin.botW + 14} height={7} color="#1C1208" opacity={0.45}>
+            <BlurMask blur={3} style="normal" />
+          </Rect>
+        </Still>
       )}
       <Sprite art={art.sprites[side]} />
     </Group>

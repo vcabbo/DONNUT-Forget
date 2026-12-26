@@ -105,11 +105,13 @@ src/app/                    screens (Expo Router)
 
 src/game/                   the throw game
   index.ts                  the two styles + which one to play
+  styles.ts                 the throw styles to choose from in Settings
   shared/                   used by both styles
     arena.ts                how a style plugs into the toss screen (+ hit sounds)
     art.tsx                 page texture, confetti
     paper.ts, PaperBall     real paper: the crumple (simulated), the ball, the opened sheets
     Sprite.tsx, gameArt.ts  the rendered pictures and where they go
+    Still.tsx, assets.ts    drawn once and reused, so the game stays smooth
     motion.ts               things that move back and forth
     AdBreak.tsx             retry break (catch your breath)
   room/                     🏠 3D room
@@ -123,8 +125,11 @@ src/game/                   the throw game
     scene.tsx               places the rendered wall and everything that moves
     SlingArena.tsx          aiming + flight
 
+src/screens/                the game and trash screens (loaded only when needed, see lib/lazyScreen.tsx)
+
 assets/game/                rendered pictures of the levels and the paper
 scripts/render3d/           makes those pictures (Blender)
+scripts/website/            🌍 builds and publishes the website (the app + a page with all levels)
 
 src/components/             Donut mascot, paper pieces, hand-drawn strike lines
 src/lib/                    app state (store.tsx), storage, sounds, notifications, store reminders
