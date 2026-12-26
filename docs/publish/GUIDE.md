@@ -51,7 +51,7 @@ Realistic total: **about 1 week for Apple, about 3 weeks for Google** (because o
 2. Easiest free hosting, **GitHub Pages** (the repository must be public):
    - GitHub → the repo → **Settings → Pages** → *Source: Deploy from a branch* → branch `main`, folder `/docs` → **Save**.
    - After about a minute the policy is at (GitHub shows the exact address on the Pages screen):
-     `https://vcabbo.github.io/donnut-forget/publish/privacy-policy.html`
+     `https://vcabbo.github.io/DONNUT-Forget/publish/privacy-policy.html`
    - Open that link on your phone to check it works.
 3. If you prefer to keep the repo private: paste the text into a free **Google Sites** or **Notion** page and make it public. Use that link instead.
 

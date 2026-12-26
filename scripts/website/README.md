@@ -1,6 +1,6 @@
 # Website
 
-The app as a website, for friends without the phone app: https://vcabbo.github.io/donnut-forget/
+The app as a website, for friends without the phone app: https://vcabbo.github.io/DONNUT-Forget/
 
     scripts/website/build.sh      # makes dist/
     scripts/website/publish.sh    # puts it online (branch gh-pages)
